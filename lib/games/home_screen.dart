@@ -6,7 +6,7 @@ import 'lobby_screen.dart';
 import 'scoreboard_screen.dart';
 import 'undercover/custom_packs_screen.dart';
 
-/// Home Screen PassPlay berupa katalog kartu game (dark-mode flat UI).
+/// Home Screen PassPlay berupa katalog kartu game (mode terang, fun & colorful).
 /// Mengklik kartu game akan membuka [LobbyScreen] untuk manajemen pemain & opsi sesi.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -43,22 +43,33 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header
+                    // Header dengan logo resmi PassPlay
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          width: 52,
+                          height: 52,
+                          padding: const EdgeInsets.all(4),
                           decoration: BoxDecoration(
-                            color: AppTheme.civilianBg,
-                            borderRadius: BorderRadius.circular(12),
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: AppTheme.civilian.withValues(alpha: 0.4),
+                              color: AppTheme.logoBlue.withValues(alpha: 0.25),
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppTheme.logoBlue.withValues(alpha: 0.14),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                          child: const Icon(
-                            Icons.casino_rounded,
-                            color: AppTheme.civilian,
-                            size: 24,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.asset(
+                              'assets/images/passplay_logo.png',
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -66,12 +77,23 @@ class HomeScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'PASSPLAY',
-                                style: AppTheme.mono(
-                                  size: 22,
-                                  weight: FontWeight.w800,
-                                  letterSpacing: 1.5,
+                              RichText(
+                                text: TextSpan(
+                                  style: AppTheme.mono(
+                                    size: 22,
+                                    weight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
+                                  children: const [
+                                    TextSpan(
+                                      text: 'PASS',
+                                      style: TextStyle(color: AppTheme.logoBlue),
+                                    ),
+                                    TextSpan(
+                                      text: 'PLAY',
+                                      style: TextStyle(color: AppTheme.logoOrange),
+                                    ),
+                                  ],
                                 ),
                               ),
                               Text(
@@ -79,6 +101,7 @@ class HomeScreen extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.textSecondary,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -92,12 +115,14 @@ class HomeScreen extends StatelessWidget {
                             ),
                           ),
                           style: IconButton.styleFrom(
-                            backgroundColor: AppTheme.surface,
-                            side: const BorderSide(color: AppTheme.border),
+                            backgroundColor: AppTheme.undercoverBg,
+                            side: BorderSide(
+                              color: AppTheme.logoOrange.withValues(alpha: 0.25),
+                            ),
                           ),
                           icon: const Icon(
                             Icons.collections_bookmark_rounded,
-                            color: AppTheme.undercover,
+                            color: AppTheme.logoOrange,
                             size: 20,
                           ),
                         ),
@@ -106,8 +131,10 @@ class HomeScreen extends StatelessWidget {
                           tooltip: 'Papan skor sesi',
                           onPressed: () => _openScoreboard(context),
                           style: IconButton.styleFrom(
-                            backgroundColor: AppTheme.surface,
-                            side: const BorderSide(color: AppTheme.border),
+                            backgroundColor: AppTheme.spyBg,
+                            side: BorderSide(
+                              color: AppTheme.spy.withValues(alpha: 0.35),
+                            ),
                           ),
                           icon: const Icon(
                             Icons.leaderboard_rounded,
@@ -117,7 +144,42 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.civilianBg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppTheme.logoBlue.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.celebration_rounded,
+                            color: AppTheme.logoBlue,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Pilih kartu game favoritmu, lalu atur pemain di Lobby!',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
                     Text(
                       'PILIH GAME',
                       style: AppTheme.mono(
@@ -127,20 +189,12 @@ class HomeScreen extends StatelessWidget {
                         letterSpacing: 1.3,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Pilih kartu untuk masuk ke Lobby & atur pemain.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
@@ -181,108 +235,139 @@ class _GameCatalogCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: game.accentColor.withValues(alpha: 0.35)),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: game.accentColor.withValues(alpha: 0.12),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: game.bgColor,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: game.accentColor.withValues(alpha: 0.4),
+        ],
+      ),
+      child: Material(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: game.accentColor.withValues(alpha: 0.28),
+                width: 1.5,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: game.accentColor,
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(
+                            color: game.accentColor.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        game.icon,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
-                    child: Icon(
-                      game.icon,
-                      color: game.accentColor,
-                      size: 22,
-                    ),
-                  ),
-                  Text(
-                    game.phaseLabel,
-                    style: AppTheme.mono(
-                      size: 9,
-                      weight: FontWeight.w700,
-                      color: AppTheme.textMuted,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                game.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Expanded(
-                child: Text(
-                  game.shortDesc,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Flexible(
-                    child: Container(
+                    Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        horizontal: 7,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
                         color: game.bgColor,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        game.playerRangeLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        game.phaseLabel,
                         style: AppTheme.mono(
-                          size: 10,
+                          size: 9,
+                          weight: FontWeight.w700,
                           color: game.accentColor,
+                          letterSpacing: 0.6,
                         ),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  game.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: game.accentColor,
+                ),
+                const SizedBox(height: 5),
+                Expanded(
+                  child: Text(
+                    game.shortDesc,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTheme.textSecondary,
+                      height: 1.3,
+                    ),
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: game.bgColor,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          game.playerRangeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.mono(
+                            size: 10,
+                            weight: FontWeight.w700,
+                            color: game.accentColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: game.accentColor,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -298,11 +383,11 @@ class _ComingSoonCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.surface.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(18),
+        color: AppTheme.surfaceElevated,
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: AppTheme.border,
-          style: BorderStyle.solid,
+          width: 1.5,
         ),
       ),
       child: Column(
@@ -313,13 +398,13 @@ class _ComingSoonCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppTheme.surfaceElevated,
-              borderRadius: BorderRadius.circular(12),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(13),
               border: Border.all(color: AppTheme.border),
             ),
             child: const Icon(
               Icons.auto_awesome_rounded,
-              color: AppTheme.textMuted,
+              color: AppTheme.logoYellow,
               size: 22,
             ),
           ),
@@ -328,7 +413,7 @@ class _ComingSoonCard extends StatelessWidget {
             'Coming Soon',
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: AppTheme.textSecondary,
             ),
           ),
