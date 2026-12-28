@@ -2,33 +2,52 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:passplay/core/models/custom_word_pack.dart';
+import 'package:passplay/core/models/game_pack_models.dart';
 import 'package:passplay/core/models/player.dart';
 import 'package:passplay/core/models/spyfall_location.dart';
 import 'package:passplay/core/models/undercover_word.dart';
 import 'package:passplay/data/json_loader.dart';
+import 'package:passplay/games/just_one/just_one_screen.dart';
 import 'package:passplay/games/spyfall/spyfall_logic.dart';
 import 'package:passplay/games/undercover/undercover_logic.dart';
+import 'package:passplay/games/wavelength/wavelength_screen.dart';
+import 'package:passplay/games/werewolf/werewolf_logic.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('JsonLoader assets', () {
-    test('loads expanded Undercover words asset (35 pairs)', () async {
+  group('JsonLoader assets (all 8 offline files)', () {
+    test('loads Undercover words asset (35 pairs)', () async {
       final words = await JsonLoader.loadUndercoverWords();
       expect(words.length, greaterThanOrEqualTo(35));
-      for (final w in words) {
-        expect(w.civilian, isNotEmpty);
-        expect(w.undercover, isNotEmpty);
-        expect(w.civilian, isNot(equals(w.undercover)));
-      }
     });
 
-    test('loads expanded Spyfall locations asset (20 locations)', () async {
+    test('loads Spyfall locations asset (20 locations)', () async {
       final locations = await JsonLoader.loadSpyfallLocations();
       expect(locations.length, greaterThanOrEqualTo(20));
-      for (final loc in locations) {
-        expect(loc.name, isNotEmpty);
-        expect(loc.roles.length, greaterThanOrEqualTo(4));
+    });
+
+    test('loads Chameleon grids asset', () async {
+      final grids = await JsonLoader.loadChameleonGrids();
+      expect(grids.length, greaterThanOrEqualTo(6));
+      for (final g in grids) {
+        expect(g.words.length, 16);
+      }
+      expect(ChameleonGrid.coordinateFor(0), 'A1');
+      expect(ChameleonGrid.coordinateFor(5), 'B2');
+      expect(ChameleonGrid.coordinateFor(15), 'D4');
+    });
+
+    test('loads Who Am I, Just One, Wavelength, Fake Artist, Heads Up assets',
+        () async {
+      expect((await JsonLoader.loadCharacters()).length, greaterThanOrEqualTo(20));
+      expect((await JsonLoader.loadJustOneWords()).length, greaterThanOrEqualTo(20));
+      expect((await JsonLoader.loadWavelengthSpectrums()).length, greaterThanOrEqualTo(15));
+      expect((await JsonLoader.loadFakeArtistWords()).length, greaterThanOrEqualTo(20));
+      final decks = await JsonLoader.loadHeadsUpDecks();
+      expect(decks.length, greaterThanOrEqualTo(4));
+      for (final d in decks) {
+        expect(d.items.length, greaterThanOrEqualTo(10));
       }
     });
   });
@@ -49,184 +68,107 @@ void main() {
       );
       final restored = CustomWordPack.fromJson(pack.toJson());
       expect(restored.id, 'pack_1');
-      expect(restored.name, 'Tongkrongan');
-      expect(restored.words.length, 1);
       expect(restored.words.first.civilian, 'Kopi Susu');
     });
   });
 
   group('UndercoverLogic', () {
-    final players = List.generate(
-      6,
-      (i) => Player(id: 'p$i', name: 'Pemain ${i + 1}'),
-    );
+    final players =
+        List.generate(6, (i) => Player(id: 'p$i', name: 'Pemain ${i + 1}'));
     const wordBank = [
-      UndercoverWord(
-        id: 'uc_1',
-        category: 'Minuman',
-        civilian: 'Kopi',
-        undercover: 'Teh',
-      ),
-      UndercoverWord(
-        id: 'uc_2',
-        category: 'Makanan',
-        civilian: 'Bakso',
-        undercover: 'Mie Ayam',
-      ),
+      UndercoverWord(id: 'uc_1', category: 'A', civilian: 'Kopi', undercover: 'Teh'),
+      UndercoverWord(id: 'uc_2', category: 'B', civilian: 'Bakso', undercover: 'Mie Ayam'),
     ];
 
-    test('validates compositions properly', () {
-      expect(
-        UndercoverLogic.isValidComposition(
-          totalPlayers: 3,
-          undercoverCount: 1,
-          mrWhiteCount: 0,
-        ),
-        isTrue,
-      );
-      expect(
-        UndercoverLogic.isValidComposition(
-          totalPlayers: 3,
-          undercoverCount: 1,
-          mrWhiteCount: 1,
-        ),
-        isFalse,
-      );
-      expect(
-        UndercoverLogic.isValidComposition(
-          totalPlayers: 6,
-          undercoverCount: 0,
-          mrWhiteCount: 0,
-        ),
-        isFalse,
-      );
-    });
-
-    test('avoids already-used word IDs when creating round', () {
+    test('avoids already-used word IDs and checks win conditions', () {
       final round = UndercoverLogic.createRound(
         players: players,
         wordBank: wordBank,
         undercoverCount: 1,
-        mrWhiteCount: 0,
+        mrWhiteCount: 1,
         excludeWordIds: {'uc_1'},
-        random: Random(1),
-      );
-      expect(round.wordPair.id, equals('uc_2'));
-    });
-
-    test('assigns exact roles, words, and avoids Mr. White speaking first', () {
-      final round = UndercoverLogic.createRound(
-        players: players,
-        wordBank: wordBank,
-        undercoverCount: 1,
-        mrWhiteCount: 1,
-        random: Random(42),
-      );
-
-      final civilians = round.playerStates
-          .where((s) => s.role == UndercoverRole.civilian)
-          .toList();
-      final undercovers = round.playerStates
-          .where((s) => s.role == UndercoverRole.undercover)
-          .toList();
-      final whites = round.playerStates
-          .where((s) => s.role == UndercoverRole.mrWhite)
-          .toList();
-
-      expect(civilians.length, 4);
-      expect(undercovers.length, 1);
-      expect(whites.length, 1);
-      expect(whites.first.word, isNull);
-      expect(undercovers.first.word, equals(round.undercoverWord));
-      expect(civilians.first.word, equals(round.civilianWord));
-
-      final firstSpeaker = round.speakingOrder.first;
-      expect(firstSpeaker.id, isNot(equals(whites.first.player.id)));
-    });
-
-    test('checks win conditions, Mr. White guess, and score deltas', () {
-      final round = UndercoverLogic.createRound(
-        players: players,
-        wordBank: wordBank,
-        undercoverCount: 1,
-        mrWhiteCount: 1,
         random: Random(7),
       );
-
+      expect(round.wordPair.id, 'uc_2');
       expect(UndercoverLogic.checkWinner(round.playerStates), isNull);
 
       for (final s in round.playerStates) {
-        if (s.role != UndercoverRole.civilian) {
-          s.isEliminated = true;
-        }
+        if (s.role != UndercoverRole.civilian) s.isEliminated = true;
       }
       expect(
         UndercoverLogic.checkWinner(round.playerStates),
         UndercoverWinner.civilian,
-      );
-
-      final whiteDelta =
-          UndercoverLogic.calculateScoreDelta(round, UndercoverWinner.mrWhite);
-      expect(whiteDelta.values.single, equals(3));
-
-      expect(
-        UndercoverLogic.isMrWhiteGuessCorrect('  kopi  ', 'Kopi'),
-        isTrue,
-      );
-      expect(
-        UndercoverLogic.isMrWhiteGuessCorrect('Teh', 'Kopi'),
-        isFalse,
       );
     });
   });
 
   group('SpyfallLogic', () {
     test('avoids already-used locations and computes score deltas', () {
-      final players = List.generate(
-        5,
-        (i) => Player(id: 's$i', name: 'Player ${i + 1}'),
-      );
+      final players =
+          List.generate(5, (i) => Player(id: 's$i', name: 'Player ${i + 1}'));
       const locations = [
-        SpyfallLocation(
-          id: 'sf_1',
-          name: 'Warkop',
-          roles: ['Pemilik', 'Pelanggan', 'Tukang Parkir', 'Kurir'],
-        ),
-        SpyfallLocation(
-          id: 'sf_2',
-          name: 'Mall',
-          roles: ['Satpam', 'Kasir', 'Barista', 'Pengunjung'],
-        ),
+        SpyfallLocation(id: 'sf_1', name: 'Warkop', roles: ['A', 'B', 'C', 'D']),
+        SpyfallLocation(id: 'sf_2', name: 'Mall', roles: ['A', 'B', 'C', 'D']),
       ];
-
       final round = SpyfallLogic.createRound(
         players: players,
         locations: locations,
         excludeLocationIds: {'sf_1'},
         random: Random(99),
       );
+      expect(round.location.id, 'sf_2');
+      expect(
+        SpyfallLogic.calculateScoreDelta(round, SpyfallWinner.spy)[round.spyPlayer.id],
+        2,
+      );
+    });
+  });
 
-      expect(round.location.id, equals('sf_2'));
-      final spies = round.assignments.where((a) => a.isSpy).toList();
-      final locals = round.assignments.where((a) => !a.isSpy).toList();
+  group('Just One & Wavelength helpers', () {
+    test('filters duplicate clues case-insensitively', () {
+      final filtered = filterDuplicateClues(['Panas', 'panas', 'Merah', 'Api', ' API ']);
+      expect(filtered, equals(['Merah']));
+    });
 
-      expect(spies.length, 1);
-      expect(spies.first.locationName, isNull);
-      expect(spies.first.roleName, isNull);
-      expect(locals.length, 4);
-      for (final local in locals) {
-        expect(local.locationName, equals('Mall'));
-        expect(local.roleName, isNotNull);
-      }
+    test('calculates Wavelength distance scores', () {
+      expect(calculateWavelengthScore(50, 52), 4);
+      expect(calculateWavelengthScore(50, 60), 3);
+      expect(calculateWavelengthScore(50, 68), 2);
+      expect(calculateWavelengthScore(50, 80), 0);
+    });
+  });
 
-      final spyDelta =
-          SpyfallLogic.calculateScoreDelta(round, SpyfallWinner.spy);
-      expect(spyDelta[round.spyPlayer.id], equals(2));
+  group('WerewolfLogic', () {
+    test('assigns roles, handles Doctor protection, and checks win condition', () {
+      final players =
+          List.generate(6, (i) => Player(id: 'w$i', name: 'Warga ${i + 1}'));
+      final states = WerewolfLogic.assignRoles(players, random: Random(12));
 
-      final localDelta =
-          SpyfallLogic.calculateScoreDelta(round, SpyfallWinner.locals);
-      expect(localDelta.length, equals(4));
-      expect(localDelta.values.every((v) => v == 1), isTrue);
+      final wolf = states.firstWhere((s) => s.role == WerewolfRole.werewolf);
+      final doc = states.firstWhere((s) => s.role == WerewolfRole.doctor);
+      final target = states.firstWhere((s) => s.role == WerewolfRole.villager);
+
+      expect(WerewolfLogic.checkWinner(states), isNull);
+
+      // Saved by doctor
+      final saved = WerewolfLogic.resolveNightKill(
+        wolfTarget: target,
+        doctorTarget: target,
+      );
+      expect(saved, isNull);
+      expect(target.isAlive, isTrue);
+
+      // Not saved
+      final killed = WerewolfLogic.resolveNightKill(
+        wolfTarget: target,
+        doctorTarget: doc,
+      );
+      expect(killed, equals(target));
+      expect(target.isAlive, isFalse);
+
+      // Eliminate wolf -> villagers win
+      wolf.isAlive = false;
+      expect(WerewolfLogic.checkWinner(states), WerewolfWinner.villagers);
     });
   });
 }

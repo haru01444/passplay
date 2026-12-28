@@ -1,0 +1,62 @@
+[
+  {
+    "id": "ch_01",
+    "topic": "Hewan",
+    "words": [
+      "Kucing", "Anjing", "Harimau", "Gajah",
+      "Komodo", "Pinguin", "Lumba-lumba", "Elang",
+      "Kuda", "Jerapah", "Monyet", "Ular",
+      "Buaya", "Kura-kura", "Kelinci", "Panda"
+    ]
+  },
+  {
+    "id": "ch_02",
+    "topic": "Makanan Indonesia",
+    "words": [
+      "Rendang", "Sate", "Bakso", "Soto",
+      "Nasi Goreng", "Gado-gado", "Rawon", "Gudeg",
+      "Pempek", "Seblak", "Mie Ayam", "Martabak",
+      "Ketoprak", "Siomay", "Tahu Telor", "Nasi Uduk"
+    ]
+  },
+  {
+    "id": "ch_03",
+    "topic": "Profesi",
+    "words": [
+      "Dokter", "Pilot", "Guru", "Koki",
+      "Polisi", "Pemadam", "Arsitek", "Programmer",
+      "Barista", "Fotografer", "Jurnalis", "Desainer",
+      "Pengacara", "Musisi", "Atlet", "Astronot"
+    ]
+  },
+  {
+    "id": "ch_04",
+    "topic": "Tempat Wisata",
+    "words": [
+      "Bali", "Yogyakarta", "Bromo", "Raja Ampat",
+      "Toba", "Tokyo", "Paris", "London",
+      "Seoul", "Singapura", "Bangkok", "Swiss",
+      "New York", "Maldives", "Labuan Bajo", "Bandung"
+    ]
+  },
+  {
+    "id": "ch_05",
+    "topic": "Genre Film",
+    "words": [
+      "Horor", "Komedi", "Aksi", "Romantis",
+      "Sci-Fi", "Fantasi", "Thriller", "Dokumenter",
+      "Animasi", "Musikal", "Misteri", "Drama",
+      "Petualangan", "Superhero", "Sejarah", "Noir"
+    ]
+  },
+  {
+    "id": "ch_06",
+    "topic": "Olahraga",
+    "words": [
+      "Sepak Bola", "Basket", "Bulu Tangkis", "Voli",
+      "Renang", "Tenis", "Lari", "Tinju",
+      "Panahan", "Catur", "Golf", "Selancar",
+      "Skateboard", "Bersepeda", "Futsal", "Taekwondo"
+    ]
+  }
+]

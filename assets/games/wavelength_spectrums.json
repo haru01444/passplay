@@ -1,0 +1,22 @@
+[
+  { "id": "wl_01", "left": "Dingin", "right": "Panas" },
+  { "id": "wl_02", "left": "Murah", "right": "Mahal" },
+  { "id": "wl_03", "left": "Membosankan", "right": "Seru Banget" },
+  { "id": "wl_04", "left": "Mudah", "right": "Sulit" },
+  { "id": "wl_05", "left": "Sehat", "right": "Tidak Sehat" },
+  { "id": "wl_06", "left": "Boring / Mainstream", "right": "Unik / Aneh" },
+  { "id": "wl_07", "left": "Tenang", "right": "Berisik" },
+  { "id": "wl_08", "left": "Lambat", "right": "Cepat" },
+  { "id": "wl_09", "left": "Jadul", "right": "Futuristik" },
+  { "id": "wl_10", "left": "Kecil", "right": "Raksasa" },
+  { "id": "wl_11", "left": "Serius", "right": "Receh / Lucu" },
+  { "id": "wl_12", "left": "Tidak Berguna", "right": "Wajib Punya" },
+  { "id": "wl_13", "left": "Underrated", "right": "Overrated" },
+  { "id": "wl_14", "left": "Manis", "right": "Asin / Gurih" },
+  { "id": "wl_15", "left": "Ringan", "right": "Berat" },
+  { "id": "wl_16", "left": "Berbahaya", "right": "Aman Banget" },
+  { "id": "wl_17", "left": "Terang", "right": "Gelap" },
+  { "id": "wl_18", "left": "Kaku / Formal", "right": "Santai" },
+  { "id": "wl_19", "left": "Niat / Effort Tinggi", "right": "Mager / Asal" },
+  { "id": "wl_20", "left": "Jelek", "right": "Keren Banget" }
+]

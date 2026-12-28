@@ -1,109 +1,148 @@
-# Product Requirements Document (PRD): PassPlay
+# Product Requirements Document (PRD): PassPlay (Edisi Lengkap 9 Game)
 
 ## 1. Ringkasan Produk
 - **Nama Aplikasi:** PassPlay
-- **Package Name:** `passplay` (contoh Android ID: `id.passplay.app`)
+- **Package Name:** `passplay` (Android ID: `id.passplay.app`)
 - **Platform:** Android (Flutter, release APK standalone)
 - **Konsep:** Aplikasi moderator digital *offline-first* untuk permainan kelompok *pass-and-play* (satu HP dioper-oper) tanpa perlu 1 orang mengorbankan giliran bermainnya untuk menjadi moderator.
-- **Game MVP (v1):** Undercover & Spyfall
+- **Total Game (Roadmap):** 9 Game (Undercover, Spyfall, Chameleon, Who Am I, Just One, Wavelength, Fake Artist, Heads Up!, Werewolf/Mafia).
 - **Prinsip Utama:**
   - Tanpa backend dan tanpa internet (*offline-first*).
   - UI *dark-mode* flat kontras tinggi (nyaman di tempat nongkrong minim cahaya).
   - Tipografi `JetBrains Mono` untuk aksen angka, timer, dan label peran.
   - Layar tidak mati saat timer diskusi berjalan (`wakelock_plus`).
-  - Distribusi APK mandiri (tanpa Play Store).
+  - Distribusi APK mandiri (`flutter build apk --release --split-per-abi`) tanpa Play Store.
 
 ---
 
 ## 2. Tech Stack & Arsitektur Folder
 - **Framework:** Flutter (Dart, null-safe)
-- **Dependencies:** `shared_preferences`, `wakelock_plus`, `google_fonts`
-- **Struktur Folder:**
-  ```text
-  lib/
-  ├── main.dart
-  ├── core/
-  │   ├── theme/app_theme.dart
-  │   ├── models/
-  │   │   ├── player.dart
-  │   │   ├── undercover_word.dart
-  │   │   └── spyfall_location.dart
-  │   └── utils/wakelock_helper.dart
-  ├── data/
-  │   ├── local_storage.dart
-  │   └── json_loader.dart
-  ├── shared_widgets/
-  │   ├── pass_screen.dart
-  │   ├── hold_to_reveal.dart
-  │   └── countdown_timer.dart
-  └── games/
-      ├── home_screen.dart
-      ├── undercover/
-      └── spyfall/
-  assets/
-  └── games/
-      ├── undercover_words.json
-      └── spyfall_locations.json
-  ```
+- **Dependencies Fase 1–2 (Inti):** `shared_preferences`, `wakelock_plus`, `google_fonts`
+- **Dependencies Fase 3–4 (Ekspansi):**
+  - `sensors_plus` (untuk sensor kemiringan HP di *Heads Up!*)
+  - `flutter_tts` (opsional, untuk suara narasi moderator fase malam di *Werewolf*)
+
+```text
+lib/
+├── main.dart
+├── core/
+│   ├── theme/app_theme.dart
+│   ├── models/
+│   │   ├── player.dart
+│   │   ├── undercover_word.dart
+│   │   ├── spyfall_location.dart
+│   │   └── game_pack_models.dart
+│   └── utils/wakelock_helper.dart
+├── data/
+│   ├── local_storage.dart
+│   └── json_loader.dart
+├── shared_widgets/
+│   ├── pass_screen.dart
+│   ├── hold_to_reveal.dart
+│   └── countdown_timer.dart
+└── games/
+    ├── home_screen.dart
+    ├── undercover/       # Fase 1 (MVP)
+    ├── spyfall/          # Fase 1 (MVP)
+    ├── chameleon/        # Fase 2 (Plug-and-Play)
+    ├── who_am_i/         # Fase 2 (Plug-and-Play)
+    ├── just_one/         # Fase 2 (Plug-and-Play)
+    ├── wavelength/       # Fase 3 (UI Interaktif)
+    ├── fake_artist/      # Fase 3 (UI Interaktif)
+    ├── heads_up/         # Fase 3 (UI Interaktif)
+    └── werewolf/         # Fase 4 (Logika Kompleks)
+assets/
+└── games/
+    ├── undercover_words.json
+    ├── spyfall_locations.json
+    ├── chameleon_grids.json
+    ├── characters.json
+    ├── just_one_words.json
+    ├── wavelength_spectrums.json
+    ├── fake_artist_words.json
+    └── heads_up_decks.json
+```
 
 ---
 
-## 3. Spesifikasi Fitur & Kriteria Selesai (Acceptance Criteria)
+## 3. Spesifikasi Inti & Komponen Reusable
 
-### Modul 1: Fondasi Proyek, Tema Dark Mode & Penyimpanan Lokal
-- Proyek Flutter *null-safe* terinisialisasi lengkap dengan `shared_preferences`, `wakelock_plus`, `google_fonts`, dan struktur folder `lib/shared_widgets/`.
-- Tema *dark-mode* flat dengan palet warna aksen berbeda per peran:
-  - Warga / Civilian: biru/teal
-  - Undercover: oranye/merah
-  - Mr. White: putih/abu terang
-  - Mata-mata / Spy: kuning/amber
-- Tipografi `JetBrains Mono` untuk angka, timer, dan peran.
-- *Loader* aset JSON di `assets/games/` untuk pasangan kata Undercover serta lokasi & peran Spyfall, lengkap dengan model data dan penanganan *error parsing*.
-- Router navigasi antar-layar, kunci orientasi potret, dan integrasi `wakelock_plus` agar layar tetap menyala.
+### Fondasi & Tema (`lib/core/` & `lib/data/`)
+- **Tema:** Dark-mode flat (background `#0E0E12`, surface `#181820`).
+- **Aksen Peran:** Warga/Civilian (biru/teal), Undercover/Werewolf (oranye/merah), Mr. White (putih/abu terang), Spy/Chameleon/Fake Artist (kuning/amber).
+- **Penyimpanan:** Data game dari JSON statis di `assets/games/`. Daftar nama pemain terakhir tersimpan otomatis di `shared_preferences`.
 
-### Modul 2: Home Screen & Manajemen Daftar Pemain
-- Kartu pilihan game (Undercover, Spyfall) dengan deskripsi singkat dan jumlah pemain ideal.
-- Fitur tambah/hapus pemain dengan validasi nama kosong/duplikat dan batas minimal 3 pemain sebelum game dimulai.
-- Daftar pemain terakhir tersimpan dan dimuat otomatis via `shared_preferences`.
-- Layar pengaturan sebelum mulai: atur jumlah Undercover / Mr. White sesuai jumlah pemain serta pilihan durasi diskusi.
+### Home Screen & Manajemen Pemain
+- Kartu pilihan 9 game yang dikelompokkan berdasarkan kategori atau status fase, lengkap dengan deskripsi singkat dan jumlah pemain ideal.
+- Tambah/hapus pemain dengan validasi nama kosong/duplikat, batas minimal pemain menyesuaikan game yang dipilih (default minimal 3 pemain).
 
-### Modul 3: Komponen Reusable Pass-and-Play
-- `PassScreen` (`pass_screen.dart`): menampilkan teks besar `"Oper HP ke [Nama Pemain]"` dan tombol `"Saya sudah pegang HP"`.
-- `HoldToReveal` (`hold_to_reveal.dart`): menggunakan `GestureDetector` (`onTapDown`, `onTapUp`, `onTapCancel`) + `HapticFeedback.mediumImpact()`. Kartu tertutup otomatis begitu jari dilepas.
-- Tombol `"Selesai & Oper ke Berikutnya"` baru aktif setelah kartu dilihat minimal 1 kali, berurutan hingga pemain terakhir.
-- Proteksi salah-tekan: cegah tombol *back* sistem Android kembali ke layar peran pemain sebelumnya (`PopScope`).
-
-### Modul 4: Game Undercover (Pembagian Peran & Kata)
-- Logika pembagian peran acak (Warga / Undercover / Mr. White) sesuai jumlah pemain dengan komposisi valid.
-- Pemilihan pasangan kata mirip (misal: kopi vs teh) dari JSON; kata Mr. White dikosongkan, sementara Warga dan Undercover mendapat kata berbeda.
-- Alur oper HP penuh (`PassScreen` -> `HoldToReveal`) untuk tiap pemain hingga selesai.
-- Penentuan urutan pemain bicara secara acak setelah semua pemain melihat perannya.
-
-### Modul 5: Timer Diskusi, Voting & Pengungkapan Eliminasi
-- `CountdownTimer` (`countdown_timer.dart`) dengan opsi durasi 3 / 5 / 7 menit, tampilan angka `JetBrains Mono`, dan tombol Pause/Resume.
-- Notifikasi waktu habis menggunakan `HapticFeedback.heavyImpact()` dan bunyi sistem; layar tetap menyala selama timer berjalan.
-- Fase voting: pilih pemain yang dicurigai dari daftar pemain aktif dengan dialog konfirmasi sebelum eliminasi.
-- Pengungkapan peran pemain tereliminasi, pengecekan kondisi menang otomatis (Warga / Undercover / Mr. White menebak kata), lanjut ronde berikutnya, atau layar hasil akhir.
-
-### Modul 6: Game Spyfall (Lokasi, Peran & Alur Ronde)
-- Data lokasi dan daftar peran per lokasi di `assets/games/spyfall_locations.json` dalam konteks Indonesia.
-- Pembagian acak 1 mata-mata vs pemain biasa: kartu lokasi + peran lewat `HoldToReveal`, dan kartu mata-mata tanpa lokasi.
-- Fase tanya-jawab dengan `CountdownTimer`, dilengkapi opsi menuduh mata-mata atau mata-mata menebak lokasi.
-- Layar hasil ronde yang mengungkap lokasi, identitas mata-mata, pemenang, dan tombol main lagi.
-
-### Modul 7: Konten Tambahan, Skor & Build APK (Fase 2 / Pasca-MVP)
-- Pelacakan riwayat kata/lokasi yang sudah dipakai agar tidak berulang, serta perluasan bank kata dan lokasi.
-- Paket kata kustom buatan pengguna (*inside joke* kelompok) yang disimpan lokal dan bisa dipilih saat mulai game.
-- Skor dan papan peringkat antar ronde per pemain (tersimpan selama sesi dan bisa di-reset).
-- Build release APK mandiri (`flutter build apk --release --split-per-abi`), ikon & nama aplikasi, serta uji langsung di perangkat Android.
+### Komponen Reusable (`lib/shared_widgets/`)
+1. `PassScreen` (`pass_screen.dart`): Layar transisi `"Oper HP ke [Nama Pemain]"` + tombol `"Saya sudah pegang HP"`.
+2. `HoldToReveal` (`hold_to_reveal.dart`): `GestureDetector` (`onTapDown`, `onTapUp`, `onTapCancel`) + `HapticFeedback.mediumImpact()`. Kartu tertutup otomatis saat jari dilepas. Proteksi tombol *back* Android (`PopScope`).
+3. `CountdownTimer` (`countdown_timer.dart`): Opsi durasi fleksibel (3 / 5 / 7 menit), font `JetBrains Mono`, tombol Pause/Resume, getar (`heavyImpact`) saat waktu habis, serta layar tetap menyala (`wakelock_plus`).
 
 ---
 
-## 4. Daftar Task Eksekusi (Berurutan)
+## 4. Roadmap & Spesifikasi 9 Game
 
-1. **Task 1 (Setup & Data):** Setup `pubspec.yaml` (dependencies + registrasi `assets/games/`), buat `app_theme.dart`, `wakelock_helper.dart`, model `Player`, `UndercoverWord`, `SpyfallLocation`, `local_storage.dart`, `json_loader.dart`, serta isi awal `undercover_words.json` (15 pasang) dan `spyfall_locations.json` (10 lokasi).
-2. **Task 2 (Shared Widgets):** Buat `pass_screen.dart`, `hold_to_reveal.dart` (dengan `PopScope` untuk blokir tombol *back* Android), dan `countdown_timer.dart`.
-3. **Task 3 (Home & Lobby):** Buat `home_screen.dart` dengan kartu Undercover & Spyfall, CRUD daftar pemain + validasi, simpan otomatis ke `shared_preferences`, dan layar setup ronde.
-4. **Task 4 (Undercover):** Implementasi logika acak peran & kata, alur oper HP, acak urutan bicara, fase timer, fase voting/eliminasi, tebakan Mr. White, dan layar pemenang.
-5. **Task 5 (Spyfall):** Implementasi logika acak lokasi/peran & mata-mata, alur oper HP, fase timer tanya-jawab, dan layar reveal/hasil ronde.
-6. **Task 6 (Polish & APK):** Tes seluruh alur *pass-and-play* di HP, pastikan tidak ada kebocoran peran saat *back* atau geser jari, lalu jalankan `flutter build apk --release --split-per-abi`.
+### Fase 1: MVP Inti
+1. **Undercover**
+   - Bagi peran acak (Warga / Undercover / Mr. White) dari `undercover_words.json`.
+   - Kata Mr. White dikosongkan.
+   - Alur: `PassScreen` → `HoldToReveal` → Acak urutan bicara → `CountdownTimer` → Voting & eliminasi → Cek kondisi menang (termasuk kesempatan Mr. White menebak kata).
+2. **Spyfall**
+   - Ambil 1 lokasi & daftar peran dari `spyfall_locations.json`.
+   - 1 pemain menjadi Mata-mata (tidak tahu lokasi), pemain lain tahu lokasi & perannya masing-masing.
+   - Alur: `PassScreen` → `HoldToReveal` → `CountdownTimer` tanya-jawab → Opsi tuduh Spy atau Spy tebak lokasi → Layar hasil ronde.
+
+### Fase 2: Ekspansi Plug-and-Play (Memakai Ulang Komponen Inti)
+3. **Chameleon**
+   - Tampilkan grid 4x4 berisi 16 kata dalam satu tema dari `chameleon_grids.json`.
+   - Alur `PassScreen` → `HoldToReveal`: semua pemain melihat koordinat kata rahasia (misal `B3 - Harimau`), kecuali 1 *Chameleon* yang hanya melihat grid tanpa tahu koordinatnya.
+   - Tiap pemain menyebut 1 kata petunjuk → Voting siapa Chameleon → Jika tertangkap, Chameleon diberi 1 kesempatan menebak kata dari grid.
+4. **Who Am I (20 Questions - Mode Terbalik)**
+   - Ambil 1 karakter unik untuk tiap pemain dari `characters.json`.
+   - Saat pemain X menahan `HoldToReveal`, layar menampilkan **identitas semua pemain KECUALI dirinya sendiri** (`Kamu = ???`).
+   - Pemain bergantian mengajukan pertanyaan *yes/no* hingga berhasil menebak siapa dirinya.
+5. **Just One (Co-op)**
+   - 1 pemain jadi Penebak (tidak melihat kata rahasia).
+   - Pemain lain bergantian lewat `PassScreen` untuk mengetik 1 kata petunjuk secara diam-diam.
+   - Sistem otomatis membandingkan dan **menyaring/menghapus petunjuk yang kembar** (case-insensitive) sebelum menampilkan sisa petunjuk yang valid kepada Penebak.
+
+### Fase 3: Ekspansi UI Interaktif
+6. **Wavelength**
+   - Tampilkan 2 kutub berlawanan (misal: `Dingin` ↔ `Panas`) dari `wavelength_spectrums.json`.
+   - 1 pemain jadi *Psychic* (melihat posisi jarum target rahasia `0–100` lewat `HoldToReveal`) dan memberi 1 petunjuk kata.
+   - Teman-temannya menggeser jarum/slider setengah lingkaran di layar untuk menebak posisi target, lalu buka target aslinya dan hitung skor jarak.
+7. **Fake Artist Goes to New York**
+   - Ambil 1 kata objek dari `fake_artist_words.json`. Bagikan ke semua pemain lewat `HoldToReveal`, kecuali 1 *Fake Artist* yang hanya melihat tanda `?`.
+   - Sediakan kanvas putih sederhana (`CustomPainter`). Tiap pemain bergantian menggambar **hanya 1 garis** tanpa mengangkat jari (maksimal 2 putaran) lalu oper HP.
+   - Diskusi dan voting siapa si Fake Artist berdasarkan gambar setengah jadi tersebut.
+8. **Heads Up! / Tebak Gaya**
+   - Pilih kategori/deck dari `heads_up_decks.json`.
+   - HP menghadap ke depan (di dahi penebak), teman-teman memberi petunjuk.
+   - Gunakan `sensors_plus` (miring ke bawah = Benar, miring ke atas = Pass) + fallback tombol layar untuk kompatibilitas semua HP. Hitung skor selama timer (60/90 detik).
+
+### Fase 4: Logika Kompleks & Konten Tambahan
+9. **Werewolf / Mafia**
+   - State machine fase **Malam → Pagi → Diskusi → Voting**.
+   - Peran minimal: Werewolf, Seer (Penerawang), Doctor (Pelindung), dan Warga.
+   - Opsi panduan suara moderator otomatis menggunakan `flutter_tts` saat fase tutup mata di malam hari, serta pelacakan pemain hidup/mati dan pengecekan kondisi menang otomatis.
+
+### Fitur Pendukung (Pasca-MVP)
+- Pelacakan riwayat kata/lokasi yang sudah dipakai agar tidak berulang.
+- Paket kata kustom buatan pengguna (*inside joke* kelompok) yang disimpan lokal.
+- Skor/leaderboard per sesi yang bisa di-reset.
+
+---
+
+## 5. Daftar Task Eksekusi (Berurutan untuk Antigravity)
+
+- **Task 1 (Setup & Data Fase 1):** Setup `pubspec.yaml`, `app_theme.dart`, `wakelock_helper.dart`, model inti, `local_storage.dart`, `json_loader.dart`, serta isi `undercover_words.json` dan `spyfall_locations.json`.
+- **Task 2 (Shared Widgets):** Buat `pass_screen.dart`, `hold_to_reveal.dart` (dengan `PopScope`), dan `countdown_timer.dart`.
+- **Task 3 (Home & Lobby):** Buat `home_screen.dart` dengan manajemen pemain + validasi + simpan otomatis ke `shared_preferences`.
+- **Task 4 (Fase 1 - Undercover & Spyfall):** Implementasi penuh alur kedua game MVP.
+- **Task 5 (Fase 2 - Chameleon, Who Am I, Just One):** Tambahkan file JSON dan modul game yang memanfaatkan ulang `PassScreen` & `HoldToReveal`.
+- **Task 6 (Fase 3 - Wavelength, Fake Artist, Heads Up!):** Tambahkan `sensors_plus`, buat widget slider spektrum, kanvas `CustomPainter`, dan integrasi *accelerometer*.
+- **Task 7 (Fase 4 - Werewolf):** Tambahkan `flutter_tts` (opsional) dan bangun *state machine* malam/siang Werewolf.
+- **Task 8 (Polish & Build APK):** Uji menyeluruh di perangkat Android nyata, pastikan tidak ada kebocoran peran, lalu jalankan `flutter build apk --release --split-per-abi`.

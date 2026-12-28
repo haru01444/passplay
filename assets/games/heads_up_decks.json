@@ -1,0 +1,39 @@
+[
+  {
+    "id": "hu_01",
+    "title": "Aksi & Gaya",
+    "items": [
+      "Mandi Keramas", "Sikat Gigi", "Naik Ojol", "Selfie", "Tidur Ngorok",
+      "Main Gitar", "Foto Prewedding", "Nyetir Mobil Macet", "Buka Paket Online",
+      "Olahraga Plank", "Nyanyi Karaoke", "Makan Mie Pedas", "Ngepel Lantai",
+      "Mancing Ikan", "Main Catur"
+    ]
+  },
+  {
+    "id": "hu_02",
+    "title": "Hewan",
+    "items": [
+      "Kucing", "Anjing", "Harimau", "Monyet", "Pinguin",
+      "Gajah", "Jerapah", "Katak", "Ayam Jago", "Ular",
+      "Kanguru", "Buaya", "Kura-kura", "Gorila", "Elang"
+    ]
+  },
+  {
+    "id": "hu_03",
+    "title": "Makanan Indonesia",
+    "items": [
+      "Nasi Goreng", "Bakso", "Rendang", "Sate Ayam", "Martabak Manis",
+      "Seblak", "Mie Ayam", "Pempek", "Gado-gado", "Soto Lamongan",
+      "Gudeg", "Rawon", "Siomay", "Kerak Telor", "Nasi Padang"
+    ]
+  },
+  {
+    "id": "hu_04",
+    "title": "Profesi",
+    "items": [
+      "Dokter Gigi", "Pilot", "Guru", "Koki", "Polisi Lalu Lintas",
+      "Barista", "Fotografer", "Pemadam Kebakaran", "Satpam", "Astronot",
+      "Tukang Cukur", "MC Kondangan", "Wasit Sepak Bola", "Penyanyi", "Masinis"
+    ]
+  }
+]
