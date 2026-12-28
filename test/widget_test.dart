@@ -2,16 +2,20 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:passplay/core/models/custom_word_pack.dart';
+import 'package:passplay/core/models/game_catalog_item.dart';
 import 'package:passplay/core/models/game_pack_models.dart';
 import 'package:passplay/core/models/player.dart';
+import 'package:passplay/core/models/player_group.dart';
 import 'package:passplay/core/models/spyfall_location.dart';
 import 'package:passplay/core/models/undercover_word.dart';
 import 'package:passplay/data/json_loader.dart';
+import 'package:passplay/data/local_storage.dart';
 import 'package:passplay/games/just_one/just_one_screen.dart';
 import 'package:passplay/games/spyfall/spyfall_logic.dart';
 import 'package:passplay/games/undercover/undercover_logic.dart';
 import 'package:passplay/games/wavelength/wavelength_screen.dart';
 import 'package:passplay/games/werewolf/werewolf_logic.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -169,6 +173,79 @@ void main() {
       // Eliminate wolf -> villagers win
       wolf.isAlive = false;
       expect(WerewolfLogic.checkWinner(states), WerewolfWinner.villagers);
+    });
+  });
+
+  group('PlayerGroup, GameCatalogItem & LocalStorage groups', () {
+    test('PlayerGroup round-trips JSON serialization', () {
+      final now = DateTime.utc(2026, 12, 28, 12, 0);
+      final group = PlayerGroup(
+        id: 'grp_1',
+        groupName: 'Anak Kos',
+        players: const [
+          Player(id: 'p1', name: 'Budi'),
+          Player(id: 'p2', name: 'Sari'),
+        ],
+        lastUsed: now,
+      );
+      final restored = PlayerGroup.fromJson(group.toJson());
+      expect(restored.id, 'grp_1');
+      expect(restored.groupName, 'Anak Kos');
+      expect(restored.players.length, 2);
+      expect(restored.players.first.name, 'Budi');
+      expect(restored.lastUsed.toUtc(), now);
+    });
+
+    test('GameCatalogItem catalog starts with Undercover and Spyfall', () {
+      final sorted = GameCatalogItem.sortedCatalog;
+      expect(sorted.length, 9);
+      expect(sorted[0].id, 'undercover');
+      expect(sorted[1].id, 'spyfall');
+      expect(sorted[0].sortOrder, lessThan(sorted[1].sortOrder));
+    });
+
+    test('LocalStorage saves, sorts, touches, deletes groups and recent names',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+
+      final older = PlayerGroup(
+        id: 'g1',
+        groupName: 'Kantor',
+        players: const [Player(id: 'p1', name: 'Andi')],
+        lastUsed: DateTime.utc(2026, 1, 1),
+      );
+      final newer = PlayerGroup(
+        id: 'g2',
+        groupName: 'Tongkrongan',
+        players: const [
+          Player(id: 'p2', name: 'Budi'),
+          Player(id: 'p3', name: 'Citra'),
+        ],
+        lastUsed: DateTime.utc(2026, 6, 1),
+      );
+
+      await LocalStorage.upsertPlayerGroup(older);
+      await LocalStorage.upsertPlayerGroup(newer);
+
+      var loaded = await LocalStorage.loadPlayerGroups();
+      expect(loaded.map((g) => g.groupName).toList(), ['Tongkrongan', 'Kantor']);
+
+      // Touching older moves it to the front
+      await LocalStorage.touchPlayerGroup('g1');
+      loaded = await LocalStorage.loadPlayerGroups();
+      expect(loaded.first.id, 'g1');
+
+      // Deleting removes it cleanly
+      await LocalStorage.deletePlayerGroup('g2');
+      loaded = await LocalStorage.loadPlayerGroups();
+      expect(loaded.length, 1);
+      expect(loaded.first.groupName, 'Kantor');
+
+      // Recent names deduplicate case-insensitively and keep newest first
+      await LocalStorage.recordRecentPlayerNames(['Andi', 'Budi']);
+      await LocalStorage.recordRecentPlayerNames(['budi', 'Citra']);
+      final recent = await LocalStorage.loadRecentPlayerNames();
+      expect(recent, ['budi', 'Citra', 'Andi']);
     });
   });
 }

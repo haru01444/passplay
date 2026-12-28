@@ -3,13 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/models/custom_word_pack.dart';
 import '../core/models/player.dart';
+import '../core/models/player_group.dart';
 
-/// Penyimpanan lokal berbasis `shared_preferences` untuk pemain, preferensi,
-/// riwayat kata/lokasi, paket kata kustom, dan skor sesi.
+/// Penyimpanan lokal berbasis `shared_preferences` untuk pemain, grup pemain,
+/// riwayat nama, preferensi, riwayat kata/lokasi, paket kata kustom, dan skor sesi.
 class LocalStorage {
   LocalStorage._();
 
   static const String _playersKey = 'passplay_players_v1';
+  static const String _playerGroupsKey = 'passplay_player_groups_v1';
+  static const String _recentPlayerNamesKey = 'passplay_recent_player_names_v1';
   static const String _discussionMinutesKey = 'passplay_discussion_minutes_v1';
   static const String _usedUndercoverIdsKey = 'passplay_used_uc_ids_v1';
   static const String _usedSpyfallIdsKey = 'passplay_used_sf_ids_v1';
@@ -49,6 +52,120 @@ class LocalStorage {
       await prefs.setString(_playersKey, encoded);
     } catch (e) {
       debugPrint('Gagal menyimpan daftar pemain: $e');
+    }
+  }
+
+  // --- Player Groups ---
+
+  /// Memuat grup pemain tersimpan, diurutkan dari yang paling baru dipakai.
+  static Future<List<PlayerGroup>> loadPlayerGroups() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_playerGroupsKey);
+      if (raw == null || raw.isEmpty) {
+        return const [];
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      final groups = <PlayerGroup>[];
+      for (final item in decoded) {
+        if (item is Map<String, dynamic>) {
+          groups.add(PlayerGroup.fromJson(item));
+        } else if (item is Map) {
+          groups.add(PlayerGroup.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+      groups.sort((a, b) => b.lastUsed.compareTo(a.lastUsed));
+      return groups;
+    } catch (e) {
+      debugPrint('Gagal memuat grup pemain: $e');
+      return const [];
+    }
+  }
+
+  static Future<void> savePlayerGroups(List<PlayerGroup> groups) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(groups.map((g) => g.toJson()).toList());
+      await prefs.setString(_playerGroupsKey, encoded);
+    } catch (e) {
+      debugPrint('Gagal menyimpan grup pemain: $e');
+    }
+  }
+
+  /// Menyimpan grup baru atau memperbarui grup dengan nama/id yang sama.
+  static Future<List<PlayerGroup>> upsertPlayerGroup(PlayerGroup group) async {
+    final current = List<PlayerGroup>.of(await loadPlayerGroups());
+    final existingIndex = current.indexWhere(
+      (g) =>
+          g.id == group.id ||
+          g.groupName.toLowerCase() == group.groupName.toLowerCase(),
+    );
+    if (existingIndex >= 0) {
+      current[existingIndex] = group.copyWith(id: current[existingIndex].id);
+    } else {
+      current.add(group);
+    }
+    current.sort((a, b) => b.lastUsed.compareTo(a.lastUsed));
+    await savePlayerGroups(current);
+    return current;
+  }
+
+  static Future<List<PlayerGroup>> deletePlayerGroup(String groupId) async {
+    final current = List<PlayerGroup>.of(await loadPlayerGroups());
+    current.removeWhere((g) => g.id == groupId);
+    await savePlayerGroups(current);
+    return current;
+  }
+
+  static Future<List<PlayerGroup>> touchPlayerGroup(String groupId) async {
+    final current = List<PlayerGroup>.of(await loadPlayerGroups());
+    final index = current.indexWhere((g) => g.id == groupId);
+    if (index >= 0) {
+      current[index] = current[index].copyWith(lastUsed: DateTime.now());
+      current.sort((a, b) => b.lastUsed.compareTo(a.lastUsed));
+      await savePlayerGroups(current);
+    }
+    return current;
+  }
+
+  // --- Recent Player Names ---
+
+  static Future<List<String>> loadRecentPlayerNames() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getStringList(_recentPlayerNamesKey) ?? const [];
+    } catch (e) {
+      debugPrint('Gagal memuat riwayat nama pemain: $e');
+      return const [];
+    }
+  }
+
+  static Future<List<String>> recordRecentPlayerNames(
+    List<String> names, {
+    int maxItems = 30,
+  }) async {
+    try {
+      final existing = await loadRecentPlayerNames();
+      final result = <String>[];
+      final seen = <String>{};
+
+      for (final raw in [...names, ...existing]) {
+        final trimmed = raw.trim();
+        if (trimmed.isEmpty) continue;
+        final lower = trimmed.toLowerCase();
+        if (seen.add(lower)) {
+          result.add(trimmed);
+        }
+        if (result.length >= maxItems) break;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentPlayerNamesKey, result);
+      return result;
+    } catch (e) {
+      debugPrint('Gagal menyimpan riwayat nama pemain: $e');
+      return const [];
     }
   }
 
