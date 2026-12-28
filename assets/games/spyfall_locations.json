@@ -1,0 +1,170 @@
+[
+  {
+    "id": "sf_01",
+    "name": "Warkop",
+    "roles": [
+      "Pemilik Warkop",
+      "Tukang Seduh Kopi",
+      "Pengunjung Langganan",
+      "Anak Kos Numpang WiFi",
+      "Tukang Parkir",
+      "Sales Keliling",
+      "Mahasiswa Nugas",
+      "Sopir Ojek Online"
+    ]
+  },
+  {
+    "id": "sf_02",
+    "name": "Stasiun KRL",
+    "roles": [
+      "Masinis",
+      "Satpam Stasiun",
+      "Petugas Loket",
+      "Karyawan Kantoran",
+      "Mahasiswa Komuter",
+      "Turis Nyasar",
+      "Petugas Kebersihan",
+      "Penumpang Buru-buru"
+    ]
+  },
+  {
+    "id": "sf_03",
+    "name": "Resepsi Pernikahan",
+    "roles": [
+      "Pengantin",
+      "MC Kondangan",
+      "Fotografer",
+      "Tamu Pencari Rendang",
+      "Orang Tua Pengantin",
+      "Penyanyi Organ Tunggal",
+      "Panitia Buku Tamu",
+      "Mantan yang Diundang"
+    ]
+  },
+  {
+    "id": "sf_04",
+    "name": "Rumah Sakit",
+    "roles": [
+      "Dokter Spesialis",
+      "Perawat Jaga",
+      "Pasien Rawat Inap",
+      "Penunggu Pasien",
+      "Apoteker",
+      "Satpam IGD",
+      "Resepsionis",
+      "Sopir Ambulans"
+    ]
+  },
+  {
+    "id": "sf_05",
+    "name": "Bioskop",
+    "roles": [
+      "Kasir Tiket",
+      "Penjual Popcorn",
+      "Petugas Sobek Tiket",
+      "Operator Proyektor",
+      "Penonton Pasangan",
+      "Penonton Nonton Sendiri",
+      "Petugas Bersih Studio",
+      "Kritikus Film"
+    ]
+  },
+  {
+    "id": "sf_06",
+    "name": "Pasar Tradisional",
+    "roles": [
+      "Pedagang Sayur",
+      "Ibu-ibu Tawar-menawar",
+      "Tukang Daging",
+      "Kuli Panggul",
+      "Preman Pasar",
+      "Petugas Retribusi",
+      "Pedagang Ikan",
+      "Pembeli Pertama Kali"
+    ]
+  },
+  {
+    "id": "sf_07",
+    "name": "Pantai Bali",
+    "roles": [
+      "Penjaga Pantai",
+      "Turis Mancanegara",
+      "Instruktur Selancar",
+      "Penjual Kelapa Muda",
+      "Fotografer Keliling",
+      "Pengamen Akustik",
+      "Turis Lokal",
+      "Penyewa Payung Pantai"
+    ]
+  },
+  {
+    "id": "sf_08",
+    "name": "Bengkel Motor",
+    "roles": [
+      "Mekanik Senior",
+      "Montir Magang",
+      "Kasir Bengkel",
+      "Pelanggan Ganti Oli",
+      "Sopir Ojol Tambal Ban",
+      "Sales Sparepart",
+      "Pemilik Bengkel",
+      "Pelanggan Motor Mogok"
+    ]
+  },
+  {
+    "id": "sf_09",
+    "name": "Kantor Startup",
+    "roles": [
+      "CEO",
+      "Software Engineer",
+      "Product Manager",
+      "UI/UX Designer",
+      "HRD",
+      "Anak Magang",
+      "Office Boy",
+      "Investor"
+    ]
+  },
+  {
+    "id": "sf_10",
+    "name": "Bandara Soekarno-Hatta",
+    "roles": [
+      "Pilot",
+      "Pramugari",
+      "Petugas Imigrasi",
+      "Penumpang Delay",
+      "Petugas Bagasi",
+      "Barista Bandara",
+      "Satpam Keamanan",
+      "Supir Taksi Bandara"
+    ]
+  },
+  {
+    "id": "sf_11",
+    "name": "Sekolah SMA",
+    "roles": [
+      "Guru Matematika",
+      "Ketua OSIS",
+      "Penjaga Kantin",
+      "Murid Tukang Tidur",
+      "Guru BK",
+      "Satpam Sekolah",
+      "Kepala Sekolah",
+      "Murid Pindahan"
+    ]
+  },
+  {
+    "id": "sf_12",
+    "name": "Indekos / Kos-kosan",
+    "roles": [
+      "Ibu Kos",
+      "Penjaga Kos",
+      "Mahasiswa Akhir",
+      "Karyawan Shift Malam",
+      "Kurir Paket",
+      "Tetangga Sebelah Kamar",
+      "Penghuni Baru",
+      "Tukang Galon"
+    ]
+  }
+]

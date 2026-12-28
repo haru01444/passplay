@@ -1,0 +1,110 @@
+[
+  {
+    "id": "uc_01",
+    "category": "Minuman",
+    "civilian": "Kopi",
+    "undercover": "Teh"
+  },
+  {
+    "id": "uc_02",
+    "category": "Makanan",
+    "civilian": "Nasi Goreng",
+    "undercover": "Mie Goreng"
+  },
+  {
+    "id": "uc_03",
+    "category": "Makanan",
+    "civilian": "Bakso",
+    "undercover": "Mie Ayam"
+  },
+  {
+    "id": "uc_04",
+    "category": "Makanan",
+    "civilian": "Sate",
+    "undercover": "Soto"
+  },
+  {
+    "id": "uc_05",
+    "category": "Tempat",
+    "civilian": "Pantai",
+    "undercover": "Kolam Renang"
+  },
+  {
+    "id": "uc_06",
+    "category": "Tempat",
+    "civilian": "Bioskop",
+    "undercover": "Teater"
+  },
+  {
+    "id": "uc_07",
+    "category": "Transportasi",
+    "civilian": "Motor",
+    "undercover": "Sepeda"
+  },
+  {
+    "id": "uc_08",
+    "category": "Transportasi",
+    "civilian": "Pesawat",
+    "undercover": "Kereta Api"
+  },
+  {
+    "id": "uc_09",
+    "category": "Teknologi",
+    "civilian": "Laptop",
+    "undercover": "Tablet"
+  },
+  {
+    "id": "uc_10",
+    "category": "Teknologi",
+    "civilian": "WhatsApp",
+    "undercover": "Telegram"
+  },
+  {
+    "id": "uc_11",
+    "category": "Hewan",
+    "civilian": "Kucing",
+    "undercover": "Anjing"
+  },
+  {
+    "id": "uc_12",
+    "category": "Benda",
+    "civilian": "Bantal",
+    "undercover": "Guling"
+  },
+  {
+    "id": "uc_13",
+    "category": "Benda",
+    "civilian": "Kacamata",
+    "undercover": "Lensa Kontak"
+  },
+  {
+    "id": "uc_14",
+    "category": "Aktivitas",
+    "civilian": "Tidur",
+    "undercover": "Pingsan"
+  },
+  {
+    "id": "uc_15",
+    "category": "Buah",
+    "civilian": "Apel",
+    "undercover": "Pir"
+  },
+  {
+    "id": "uc_16",
+    "category": "Minuman",
+    "civilian": "Susu",
+    "undercover": "Yogurt"
+  },
+  {
+    "id": "uc_17",
+    "category": "Tempat",
+    "civilian": "Indomaret",
+    "undercover": "Alfamart"
+  },
+  {
+    "id": "uc_18",
+    "category": "Makanan",
+    "civilian": "Martabak Manis",
+    "undercover": "Pancake"
+  }
+]
