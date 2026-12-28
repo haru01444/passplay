@@ -2,169 +2,101 @@
   {
     "id": "sf_01",
     "name": "Warkop",
-    "roles": [
-      "Pemilik Warkop",
-      "Tukang Seduh Kopi",
-      "Pengunjung Langganan",
-      "Anak Kos Numpang WiFi",
-      "Tukang Parkir",
-      "Sales Keliling",
-      "Mahasiswa Nugas",
-      "Sopir Ojek Online"
-    ]
+    "roles": ["Pemilik Warkop", "Tukang Seduh Kopi", "Pengunjung Langganan", "Anak Kos Numpang WiFi", "Tukang Parkir", "Sales Keliling", "Mahasiswa Nugas", "Sopir Ojek Online"]
   },
   {
     "id": "sf_02",
     "name": "Stasiun KRL",
-    "roles": [
-      "Masinis",
-      "Satpam Stasiun",
-      "Petugas Loket",
-      "Karyawan Kantoran",
-      "Mahasiswa Komuter",
-      "Turis Nyasar",
-      "Petugas Kebersihan",
-      "Penumpang Buru-buru"
-    ]
+    "roles": ["Masinis", "Satpam Stasiun", "Petugas Loket", "Karyawan Kantoran", "Mahasiswa Komuter", "Turis Nyasar", "Petugas Kebersihan", "Penumpang Buru-buru"]
   },
   {
     "id": "sf_03",
     "name": "Resepsi Pernikahan",
-    "roles": [
-      "Pengantin",
-      "MC Kondangan",
-      "Fotografer",
-      "Tamu Pencari Rendang",
-      "Orang Tua Pengantin",
-      "Penyanyi Organ Tunggal",
-      "Panitia Buku Tamu",
-      "Mantan yang Diundang"
-    ]
+    "roles": ["Pengantin", "MC Kondangan", "Fotografer", "Tamu Pencari Rendang", "Orang Tua Pengantin", "Penyanyi Organ Tunggal", "Panitia Buku Tamu", "Mantan yang Diundang"]
   },
   {
     "id": "sf_04",
     "name": "Rumah Sakit",
-    "roles": [
-      "Dokter Spesialis",
-      "Perawat Jaga",
-      "Pasien Rawat Inap",
-      "Penunggu Pasien",
-      "Apoteker",
-      "Satpam IGD",
-      "Resepsionis",
-      "Sopir Ambulans"
-    ]
+    "roles": ["Dokter Spesialis", "Perawat Jaga", "Pasien Rawat Inap", "Penunggu Pasien", "Apoteker", "Satpam IGD", "Resepsionis", "Sopir Ambulans"]
   },
   {
     "id": "sf_05",
     "name": "Bioskop",
-    "roles": [
-      "Kasir Tiket",
-      "Penjual Popcorn",
-      "Petugas Sobek Tiket",
-      "Operator Proyektor",
-      "Penonton Pasangan",
-      "Penonton Nonton Sendiri",
-      "Petugas Bersih Studio",
-      "Kritikus Film"
-    ]
+    "roles": ["Kasir Tiket", "Penjual Popcorn", "Petugas Sobek Tiket", "Operator Proyektor", "Penonton Pasangan", "Penonton Nonton Sendiri", "Petugas Bersih Studio", "Kritikus Film"]
   },
   {
     "id": "sf_06",
     "name": "Pasar Tradisional",
-    "roles": [
-      "Pedagang Sayur",
-      "Ibu-ibu Tawar-menawar",
-      "Tukang Daging",
-      "Kuli Panggul",
-      "Preman Pasar",
-      "Petugas Retribusi",
-      "Pedagang Ikan",
-      "Pembeli Pertama Kali"
-    ]
+    "roles": ["Pedagang Sayur", "Ibu-ibu Tawar-menawar", "Tukang Daging", "Kuli Panggul", "Preman Pasar", "Petugas Retribusi", "Pedagang Ikan", "Pembeli Pertama Kali"]
   },
   {
     "id": "sf_07",
     "name": "Pantai Bali",
-    "roles": [
-      "Penjaga Pantai",
-      "Turis Mancanegara",
-      "Instruktur Selancar",
-      "Penjual Kelapa Muda",
-      "Fotografer Keliling",
-      "Pengamen Akustik",
-      "Turis Lokal",
-      "Penyewa Payung Pantai"
-    ]
+    "roles": ["Penjaga Pantai", "Turis Mancanegara", "Instruktur Selancar", "Penjual Kelapa Muda", "Fotografer Keliling", "Pengamen Akustik", "Turis Lokal", "Penyewa Payung Pantai"]
   },
   {
     "id": "sf_08",
     "name": "Bengkel Motor",
-    "roles": [
-      "Mekanik Senior",
-      "Montir Magang",
-      "Kasir Bengkel",
-      "Pelanggan Ganti Oli",
-      "Sopir Ojol Tambal Ban",
-      "Sales Sparepart",
-      "Pemilik Bengkel",
-      "Pelanggan Motor Mogok"
-    ]
+    "roles": ["Mekanik Senior", "Montir Magang", "Kasir Bengkel", "Pelanggan Ganti Oli", "Sopir Ojol Tambal Ban", "Sales Sparepart", "Pemilik Bengkel", "Pelanggan Motor Mogok"]
   },
   {
     "id": "sf_09",
     "name": "Kantor Startup",
-    "roles": [
-      "CEO",
-      "Software Engineer",
-      "Product Manager",
-      "UI/UX Designer",
-      "HRD",
-      "Anak Magang",
-      "Office Boy",
-      "Investor"
-    ]
+    "roles": ["CEO", "Software Engineer", "Product Manager", "UI/UX Designer", "HRD", "Anak Magang", "Office Boy", "Investor"]
   },
   {
     "id": "sf_10",
     "name": "Bandara Soekarno-Hatta",
-    "roles": [
-      "Pilot",
-      "Pramugari",
-      "Petugas Imigrasi",
-      "Penumpang Delay",
-      "Petugas Bagasi",
-      "Barista Bandara",
-      "Satpam Keamanan",
-      "Supir Taksi Bandara"
-    ]
+    "roles": ["Pilot", "Pramugari", "Petugas Imigrasi", "Penumpang Delay", "Petugas Bagasi", "Barista Bandara", "Satpam Keamanan", "Supir Taksi Bandara"]
   },
   {
     "id": "sf_11",
     "name": "Sekolah SMA",
-    "roles": [
-      "Guru Matematika",
-      "Ketua OSIS",
-      "Penjaga Kantin",
-      "Murid Tukang Tidur",
-      "Guru BK",
-      "Satpam Sekolah",
-      "Kepala Sekolah",
-      "Murid Pindahan"
-    ]
+    "roles": ["Guru Matematika", "Ketua OSIS", "Penjaga Kantin", "Murid Tukang Tidur", "Guru BK", "Satpam Sekolah", "Kepala Sekolah", "Murid Pindahan"]
   },
   {
     "id": "sf_12",
     "name": "Indekos / Kos-kosan",
-    "roles": [
-      "Ibu Kos",
-      "Penjaga Kos",
-      "Mahasiswa Akhir",
-      "Karyawan Shift Malam",
-      "Kurir Paket",
-      "Tetangga Sebelah Kamar",
-      "Penghuni Baru",
-      "Tukang Galon"
-    ]
+    "roles": ["Ibu Kos", "Penjaga Kos", "Mahasiswa Akhir", "Karyawan Shift Malam", "Kurir Paket", "Tetangga Sebelah Kamar", "Penghuni Baru", "Tukang Galon"]
+  },
+  {
+    "id": "sf_13",
+    "name": "Mall",
+    "roles": ["Satpam Mall", "Pelayan Restoran", "Kasir Fashion", "Pengunjung Window Shopping", "Anak Kecil Lari-larian", "Barista", "Petugas Kebersihan", "Sales Kartu Kredit"]
+  },
+  {
+    "id": "sf_14",
+    "name": "Gym / Pusat Kebugaran",
+    "roles": ["Personal Trainer", "Member Baru", "Binaragawan", "Resepsionis Gym", "Penjual Suplemen", "Pengunjung Selfie", "Petugas Loker", "Instruktur Zumba"]
+  },
+  {
+    "id": "sf_15",
+    "name": "SPBU / Pom Bensin",
+    "roles": ["Operator Pom", "Pengawas SPBU", "Pengendara Antre", "Tukang Tambal Ban", "Sopir Truk", "Petugas Toilet", "Pengunjung Minimarket", "Kurir Motor"]
+  },
+  {
+    "id": "sf_16",
+    "name": "Barbershop",
+    "roles": ["Kapster Senior", "Tukang Cukur Baru", "Kasir", "Pelanggan Minta Rapihin", "Pelanggan Antre Main HP", "Pemilik Barbershop", "Sales Pomade", "Tukang Sapu Rambut"]
+  },
+  {
+    "id": "sf_17",
+    "name": "Perpustakaan",
+    "roles": ["Pustakawan", "Mahasiswa Skripsi", "Pelajar Belajar Kelompok", "Pembaca Komik", "Petugas Arsip", "Orang Tidur di Pojok", "Satpam Perpus", "Dosen Riset"]
+  },
+  {
+    "id": "sf_18",
+    "name": "Konser Musik",
+    "roles": ["Vokalis", "Gitaris", "Penonton Barisan Depan", "Kru Panggung", "Petugas Keamanan", "Penjual Merch", "Fotografer Konser", "Calo Tiket"]
+  },
+  {
+    "id": "sf_19",
+    "name": "Warung Padang",
+    "roles": ["Pemilik Rumah Makan", "Pelayan Bawa Piring", "Tukang Masak Rendang", "Kasir", "Pelanggan Bungkus", "Mahasiswa Minta Kuah Banyak", "Karyawan Makan Siang", "Kurir Makanan"]
+  },
+  {
+    "id": "sf_20",
+    "name": "Kapal Pesiar / Feri",
+    "roles": ["Kapten Kapal", "ABK / Awak Kapal", "Penumpang Mabuk Laut", "Penjual Mie Instan", "Petugas Tiket", "Turis Foto Sunset", "Mekanik Mesin", "Penjaga Dek"]
   }
 ]

@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/models/custom_word_pack.dart';
 import '../core/models/player.dart';
 import '../core/theme/app_theme.dart';
 import '../data/local_storage.dart';
+import 'scoreboard_screen.dart';
 import 'spyfall/spyfall_screen.dart';
+import 'undercover/custom_packs_screen.dart';
 import 'undercover/undercover_logic.dart';
 import 'undercover/undercover_screen.dart';
 
@@ -103,6 +106,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openUndercoverSetup() async {
     if (!_ensureMinPlayers()) return;
+    final customPacks = (await LocalStorage.loadCustomPacks())
+        .where((p) => p.words.isNotEmpty)
+        .toList();
+    if (!mounted) return;
+
     final defaultUndercover =
         UndercoverLogic.recommendedUndercoverCount(_players.length);
     final defaultMrWhite =
@@ -111,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
     int undercoverCount = defaultUndercover;
     int mrWhiteCount = defaultMrWhite;
     int minutes = _discussionMinutes;
+    CustomWordPack? selectedPack;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -253,6 +262,53 @@ class _HomeScreenState extends State<HomeScreen> {
                     accentColor: AppTheme.undercover,
                     onSelected: (m) => setModalState(() => minutes = m),
                   ),
+                  if (customPacks.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Sumber Kata',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Bawaan (35)'),
+                          selected: selectedPack == null,
+                          selectedColor: AppTheme.undercover,
+                          labelStyle: TextStyle(
+                            color: selectedPack == null
+                                ? AppTheme.background
+                                : AppTheme.textSecondary,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                          onSelected: (_) =>
+                              setModalState(() => selectedPack = null),
+                        ),
+                        ...customPacks.map(
+                          (pack) => ChoiceChip(
+                            label: Text('${pack.name} (${pack.words.length})'),
+                            selected: selectedPack?.id == pack.id,
+                            selectedColor: AppTheme.undercover,
+                            labelStyle: TextStyle(
+                              color: selectedPack?.id == pack.id
+                                  ? AppTheme.background
+                                  : AppTheme.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                            onSelected: (_) =>
+                                setModalState(() => selectedPack = pack),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (!isValid) ...[
                     const SizedBox(height: 10),
                     const Text(
@@ -278,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   undercoverCount: undercoverCount,
                                   mrWhiteCount: mrWhiteCount,
                                   discussionMinutes: minutes,
+                                  customPack: selectedPack,
                                 ),
                               ),
                             );
@@ -421,26 +478,69 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'PASSPLAY',
-                                    style: AppTheme.mono(
-                                      size: 22,
-                                      weight: FontWeight.w800,
-                                      color: AppTheme.textPrimary,
-                                      letterSpacing: 1.5,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'PASSPLAY',
+                                      style: AppTheme.mono(
+                                        size: 22,
+                                        weight: FontWeight.w800,
+                                        color: AppTheme.textPrimary,
+                                        letterSpacing: 1.5,
+                                      ),
                                     ),
-                                  ),
-                                  const Text(
-                                    'Moderator offline untuk main bareng',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.textSecondary,
+                                    const Text(
+                                      'Moderator offline untuk main bareng',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.textSecondary,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Paket kata kustom',
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const CustomPacksScreen(),
+                                    ),
+                                  );
+                                },
+                                style: IconButton.styleFrom(
+                                  backgroundColor: AppTheme.surface,
+                                  side: const BorderSide(color: AppTheme.border),
+                                ),
+                                icon: const Icon(
+                                  Icons.collections_bookmark_rounded,
+                                  color: AppTheme.undercover,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                tooltip: 'Papan skor sesi',
+                                onPressed: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ScoreboardScreen(
+                                        players: List.of(_players),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                style: IconButton.styleFrom(
+                                  backgroundColor: AppTheme.surface,
+                                  side: const BorderSide(color: AppTheme.border),
+                                ),
+                                icon: const Icon(
+                                  Icons.leaderboard_rounded,
+                                  color: AppTheme.spy,
+                                  size: 20,
+                                ),
                               ),
                             ],
                           ),

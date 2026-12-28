@@ -86,11 +86,13 @@ class UndercoverLogic {
 
   /// Membuat ronde baru dengan peran acak, pasangan kata acak (opsi tukar sisi),
   /// dan urutan bicara acak (Mr. White tidak pernah ditaruh pertama jika memungkinkan).
+  /// Jika `excludeWordIds` diberikan, kata yang sudah dipakai dihindari sampai habis.
   static UndercoverRoundSetup createRound({
     required List<Player> players,
     required List<UndercoverWord> wordBank,
     required int undercoverCount,
     required int mrWhiteCount,
+    Set<String>? excludeWordIds,
     Random? random,
   }) {
     if (!isValidComposition(
@@ -105,7 +107,11 @@ class UndercoverLogic {
     }
 
     final rng = random ?? Random();
-    final pair = wordBank[rng.nextInt(wordBank.length)];
+    final available = (excludeWordIds != null && excludeWordIds.isNotEmpty)
+        ? wordBank.where((w) => !excludeWordIds.contains(w.id)).toList()
+        : wordBank;
+    final pool = available.isNotEmpty ? available : wordBank;
+    final pair = pool[rng.nextInt(pool.length)];
     final swapWords = rng.nextBool();
     final civilianWord = swapWords ? pair.undercover : pair.civilian;
     final undercoverWord = swapWords ? pair.civilian : pair.undercover;
@@ -202,5 +208,34 @@ class UndercoverLogic {
         .toLowerCase()
         .replaceAll(RegExp(r'\s+'), ' ');
     return normalize(guess) == normalize(civilianWord);
+  }
+
+  /// Menghitung tambahan skor per pemain saat ronde Undercover berakhir.
+  /// Warga menang: +1, Undercover menang: +2, Mr. White menang: +3.
+  static Map<String, int> calculateScoreDelta(
+    UndercoverRoundSetup round,
+    UndercoverWinner winner,
+  ) {
+    final delta = <String, int>{};
+    for (final state in round.playerStates) {
+      switch (winner) {
+        case UndercoverWinner.civilian:
+          if (state.role == UndercoverRole.civilian) {
+            delta[state.player.id] = 1;
+          }
+          break;
+        case UndercoverWinner.undercover:
+          if (state.role == UndercoverRole.undercover) {
+            delta[state.player.id] = 2;
+          }
+          break;
+        case UndercoverWinner.mrWhite:
+          if (state.role == UndercoverRole.mrWhite) {
+            delta[state.player.id] = 3;
+          }
+          break;
+      }
+    }
+    return delta;
   }
 }

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/models/custom_word_pack.dart';
 import '../../core/models/player.dart';
 import '../../core/models/undercover_word.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/json_loader.dart';
+import '../../data/local_storage.dart';
 import '../../shared_widgets/countdown_timer.dart';
 import '../../shared_widgets/hold_to_reveal.dart';
 import '../../shared_widgets/pass_screen.dart';
@@ -25,12 +27,14 @@ class UndercoverScreen extends StatefulWidget {
     required this.undercoverCount,
     required this.mrWhiteCount,
     required this.discussionMinutes,
+    this.customPack,
   });
 
   final List<Player> players;
   final int undercoverCount;
   final int mrWhiteCount;
   final int discussionMinutes;
+  final CustomWordPack? customPack;
 
   @override
   State<UndercoverScreen> createState() => _UndercoverScreenState();
@@ -40,12 +44,14 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
   _UndercoverPhase _phase = _UndercoverPhase.loading;
   String? _errorMessage;
   List<UndercoverWord> _wordBank = const [];
+  Set<String> _usedWordIds = <String>{};
 
   late UndercoverRoundSetup _round;
   int _currentPlayerIndex = 0;
   int _roundNumber = 1;
   UndercoverWinner? _winner;
   bool _mrWhiteGuessedCorrectly = false;
+  bool _scoreRecorded = false;
 
   @override
   void initState() {
@@ -55,9 +61,14 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
 
   Future<void> _initGame() async {
     try {
-      final words = await JsonLoader.loadUndercoverWords();
+      final customWords = widget.customPack?.words;
+      final words = (customWords != null && customWords.isNotEmpty)
+          ? customWords
+          : await JsonLoader.loadUndercoverWords();
+      final usedIds = await LocalStorage.loadUsedUndercoverIds();
       if (!mounted) return;
       _wordBank = words;
+      _usedWordIds = usedIds;
       _startNewRound();
     } on AssetLoadException catch (e) {
       if (!mounted) return;
@@ -75,20 +86,38 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
   }
 
   void _startNewRound() {
+    final allIds = _wordBank.map((w) => w.id).toSet();
+    final remaining = allIds.difference(_usedWordIds);
+    if (remaining.isEmpty) {
+      _usedWordIds.removeAll(allIds);
+    }
+
     final setup = UndercoverLogic.createRound(
       players: widget.players,
       wordBank: _wordBank,
       undercoverCount: widget.undercoverCount,
       mrWhiteCount: widget.mrWhiteCount,
+      excludeWordIds: _usedWordIds,
     );
+    _usedWordIds.add(setup.wordPair.id);
+    LocalStorage.saveUsedUndercoverIds(_usedWordIds);
+
     setState(() {
       _round = setup;
       _currentPlayerIndex = 0;
       _roundNumber = 1;
       _winner = null;
       _mrWhiteGuessedCorrectly = false;
+      _scoreRecorded = false;
       _phase = _UndercoverPhase.pass;
     });
+  }
+
+  void _recordWinnerScore(UndercoverWinner winner) {
+    if (_scoreRecorded) return;
+    _scoreRecorded = true;
+    final delta = UndercoverLogic.calculateScoreDelta(_round, winner);
+    LocalStorage.addPoints(delta);
   }
 
   Future<void> _confirmExit() async {
@@ -154,6 +183,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
       final guessedRight = await _showMrWhiteGuessDialog(target.player.name);
       if (!mounted) return;
       if (guessedRight) {
+        _recordWinnerScore(UndercoverWinner.mrWhite);
         setState(() {
           _mrWhiteGuessedCorrectly = true;
           _winner = UndercoverWinner.mrWhite;
@@ -168,6 +198,7 @@ class _UndercoverScreenState extends State<UndercoverScreen> {
 
     final winner = UndercoverLogic.checkWinner(_round.playerStates);
     if (winner != null) {
+      _recordWinnerScore(winner);
       setState(() {
         _winner = winner;
         _phase = _UndercoverPhase.result;

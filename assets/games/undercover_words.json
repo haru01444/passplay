@@ -1,110 +1,37 @@
 [
-  {
-    "id": "uc_01",
-    "category": "Minuman",
-    "civilian": "Kopi",
-    "undercover": "Teh"
-  },
-  {
-    "id": "uc_02",
-    "category": "Makanan",
-    "civilian": "Nasi Goreng",
-    "undercover": "Mie Goreng"
-  },
-  {
-    "id": "uc_03",
-    "category": "Makanan",
-    "civilian": "Bakso",
-    "undercover": "Mie Ayam"
-  },
-  {
-    "id": "uc_04",
-    "category": "Makanan",
-    "civilian": "Sate",
-    "undercover": "Soto"
-  },
-  {
-    "id": "uc_05",
-    "category": "Tempat",
-    "civilian": "Pantai",
-    "undercover": "Kolam Renang"
-  },
-  {
-    "id": "uc_06",
-    "category": "Tempat",
-    "civilian": "Bioskop",
-    "undercover": "Teater"
-  },
-  {
-    "id": "uc_07",
-    "category": "Transportasi",
-    "civilian": "Motor",
-    "undercover": "Sepeda"
-  },
-  {
-    "id": "uc_08",
-    "category": "Transportasi",
-    "civilian": "Pesawat",
-    "undercover": "Kereta Api"
-  },
-  {
-    "id": "uc_09",
-    "category": "Teknologi",
-    "civilian": "Laptop",
-    "undercover": "Tablet"
-  },
-  {
-    "id": "uc_10",
-    "category": "Teknologi",
-    "civilian": "WhatsApp",
-    "undercover": "Telegram"
-  },
-  {
-    "id": "uc_11",
-    "category": "Hewan",
-    "civilian": "Kucing",
-    "undercover": "Anjing"
-  },
-  {
-    "id": "uc_12",
-    "category": "Benda",
-    "civilian": "Bantal",
-    "undercover": "Guling"
-  },
-  {
-    "id": "uc_13",
-    "category": "Benda",
-    "civilian": "Kacamata",
-    "undercover": "Lensa Kontak"
-  },
-  {
-    "id": "uc_14",
-    "category": "Aktivitas",
-    "civilian": "Tidur",
-    "undercover": "Pingsan"
-  },
-  {
-    "id": "uc_15",
-    "category": "Buah",
-    "civilian": "Apel",
-    "undercover": "Pir"
-  },
-  {
-    "id": "uc_16",
-    "category": "Minuman",
-    "civilian": "Susu",
-    "undercover": "Yogurt"
-  },
-  {
-    "id": "uc_17",
-    "category": "Tempat",
-    "civilian": "Indomaret",
-    "undercover": "Alfamart"
-  },
-  {
-    "id": "uc_18",
-    "category": "Makanan",
-    "civilian": "Martabak Manis",
-    "undercover": "Pancake"
-  }
+  { "id": "uc_01", "category": "Minuman", "civilian": "Kopi", "undercover": "Teh" },
+  { "id": "uc_02", "category": "Makanan", "civilian": "Nasi Goreng", "undercover": "Mie Goreng" },
+  { "id": "uc_03", "category": "Makanan", "civilian": "Bakso", "undercover": "Mie Ayam" },
+  { "id": "uc_04", "category": "Makanan", "civilian": "Sate", "undercover": "Soto" },
+  { "id": "uc_05", "category": "Tempat", "civilian": "Pantai", "undercover": "Kolam Renang" },
+  { "id": "uc_06", "category": "Tempat", "civilian": "Bioskop", "undercover": "Teater" },
+  { "id": "uc_07", "category": "Transportasi", "civilian": "Motor", "undercover": "Sepeda" },
+  { "id": "uc_08", "category": "Transportasi", "civilian": "Pesawat", "undercover": "Kereta Api" },
+  { "id": "uc_09", "category": "Teknologi", "civilian": "Laptop", "undercover": "Tablet" },
+  { "id": "uc_10", "category": "Teknologi", "civilian": "WhatsApp", "undercover": "Telegram" },
+  { "id": "uc_11", "category": "Hewan", "civilian": "Kucing", "undercover": "Anjing" },
+  { "id": "uc_12", "category": "Benda", "civilian": "Bantal", "undercover": "Guling" },
+  { "id": "uc_13", "category": "Benda", "civilian": "Kacamata", "undercover": "Lensa Kontak" },
+  { "id": "uc_14", "category": "Aktivitas", "civilian": "Tidur", "undercover": "Pingsan" },
+  { "id": "uc_15", "category": "Buah", "civilian": "Apel", "undercover": "Pir" },
+  { "id": "uc_16", "category": "Minuman", "civilian": "Susu", "undercover": "Yogurt" },
+  { "id": "uc_17", "category": "Tempat", "civilian": "Indomaret", "undercover": "Alfamart" },
+  { "id": "uc_18", "category": "Makanan", "civilian": "Martabak Manis", "undercover": "Pancake" },
+  { "id": "uc_19", "category": "Makanan", "civilian": "Rendang", "undercover": "Semur" },
+  { "id": "uc_20", "category": "Makanan", "civilian": "Seblak", "undercover": "Cireng" },
+  { "id": "uc_21", "category": "Makanan", "civilian": "Nasi Padang", "undercover": "Warteg" },
+  { "id": "uc_22", "category": "Minuman", "civilian": "Es Jeruk", "undercover": "Es Lemon Tea" },
+  { "id": "uc_23", "category": "Minuman", "civilian": "Matcha", "undercover": "Cokelat Panas" },
+  { "id": "uc_24", "category": "Tempat", "civilian": "Kafe", "undercover": "Warkop" },
+  { "id": "uc_25", "category": "Tempat", "civilian": "Gunung", "undercover": "Bukit" },
+  { "id": "uc_26", "category": "Tempat", "civilian": "Rumah Sakit", "undercover": "Klinik" },
+  { "id": "uc_27", "category": "Transportasi", "civilian": "Ojek Online", "undercover": "Taksi Online" },
+  { "id": "uc_28", "category": "Transportasi", "civilian": "KRL", "undercover": "MRT" },
+  { "id": "uc_29", "category": "Teknologi", "civilian": "Instagram", "undercover": "TikTok" },
+  { "id": "uc_30", "category": "Teknologi", "civilian": "YouTube", "undercover": "Netflix" },
+  { "id": "uc_31", "category": "Benda", "civilian": "Payung", "undercover": "Jas Hujan" },
+  { "id": "uc_32", "category": "Benda", "civilian": "Sandal Jepit", "undercover": "Sepatu" },
+  { "id": "uc_33", "category": "Aktivitas", "civilian": "Lari", "undercover": "Jalan Cepat" },
+  { "id": "uc_34", "category": "Profesi", "civilian": "Dokter", "undercover": "Perawat" },
+  { "id": "uc_35", "category": "Profesi", "civilian": "Koki", "undercover": "Barista" }
 ]

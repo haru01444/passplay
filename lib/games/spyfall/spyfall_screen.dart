@@ -3,6 +3,7 @@ import '../../core/models/player.dart';
 import '../../core/models/spyfall_location.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/json_loader.dart';
+import '../../data/local_storage.dart';
 import '../../shared_widgets/countdown_timer.dart';
 import '../../shared_widgets/hold_to_reveal.dart';
 import '../../shared_widgets/pass_screen.dart';
@@ -35,11 +36,13 @@ class _SpyfallScreenState extends State<SpyfallScreen> {
   _SpyfallPhase _phase = _SpyfallPhase.loading;
   String? _errorMessage;
   List<SpyfallLocation> _locations = const [];
+  Set<String> _usedLocationIds = <String>{};
 
   late SpyfallRoundSetup _round;
   int _currentPlayerIndex = 0;
   SpyfallWinner? _winner;
   String _resultReason = '';
+  bool _scoreRecorded = false;
 
   @override
   void initState() {
@@ -50,8 +53,10 @@ class _SpyfallScreenState extends State<SpyfallScreen> {
   Future<void> _initGame() async {
     try {
       final locations = await JsonLoader.loadSpyfallLocations();
+      final usedIds = await LocalStorage.loadUsedSpyfallIds();
       if (!mounted) return;
       _locations = locations;
+      _usedLocationIds = usedIds;
       _startNewRound();
     } on AssetLoadException catch (e) {
       if (!mounted) return;
@@ -69,17 +74,35 @@ class _SpyfallScreenState extends State<SpyfallScreen> {
   }
 
   void _startNewRound() {
+    final allIds = _locations.map((l) => l.id).toSet();
+    final remaining = allIds.difference(_usedLocationIds);
+    if (remaining.isEmpty) {
+      _usedLocationIds.removeAll(allIds);
+    }
+
     final setup = SpyfallLogic.createRound(
       players: widget.players,
       locations: _locations,
+      excludeLocationIds: _usedLocationIds,
     );
+    _usedLocationIds.add(setup.location.id);
+    LocalStorage.saveUsedSpyfallIds(_usedLocationIds);
+
     setState(() {
       _round = setup;
       _currentPlayerIndex = 0;
       _winner = null;
       _resultReason = '';
+      _scoreRecorded = false;
       _phase = _SpyfallPhase.pass;
     });
+  }
+
+  void _recordWinnerScore(SpyfallWinner winner) {
+    if (_scoreRecorded) return;
+    _scoreRecorded = true;
+    final delta = SpyfallLogic.calculateScoreDelta(_round, winner);
+    LocalStorage.addPoints(delta);
   }
 
   Future<void> _confirmExit() async {
@@ -171,8 +194,10 @@ class _SpyfallScreenState extends State<SpyfallScreen> {
 
     if (chosen == null || !mounted) return;
     final caughtSpy = chosen.id == _round.spyPlayer.id;
+    final winner = caughtSpy ? SpyfallWinner.locals : SpyfallWinner.spy;
+    _recordWinnerScore(winner);
     setState(() {
-      _winner = caughtSpy ? SpyfallWinner.locals : SpyfallWinner.spy;
+      _winner = winner;
       _resultReason = caughtSpy
           ? 'Berhasil! ${chosen.name} memang Mata-mata yang menyusup.'
           : 'Salah tuduh! ${chosen.name} bukan Mata-mata.';
@@ -261,8 +286,10 @@ class _SpyfallScreenState extends State<SpyfallScreen> {
 
     if (chosen == null || !mounted) return;
     final correct = chosen.id == _round.location.id;
+    final winner = correct ? SpyfallWinner.spy : SpyfallWinner.locals;
+    _recordWinnerScore(winner);
     setState(() {
-      _winner = correct ? SpyfallWinner.spy : SpyfallWinner.locals;
+      _winner = winner;
       _resultReason = correct
           ? 'Mata-mata berhasil menebak lokasi "${chosen.name}" dengan tepat!'
           : 'Mata-mata menebak "${chosen.name}", padahal lokasinya salah!';

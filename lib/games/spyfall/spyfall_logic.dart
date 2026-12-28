@@ -45,6 +45,7 @@ class SpyfallLogic {
   static SpyfallRoundSetup createRound({
     required List<Player> players,
     required List<SpyfallLocation> locations,
+    Set<String>? excludeLocationIds,
     Random? random,
   }) {
     if (players.length < 3) {
@@ -55,7 +56,12 @@ class SpyfallLogic {
     }
 
     final rng = random ?? Random();
-    final location = locations[rng.nextInt(locations.length)];
+    final available =
+        (excludeLocationIds != null && excludeLocationIds.isNotEmpty)
+            ? locations.where((l) => !excludeLocationIds.contains(l.id)).toList()
+            : locations;
+    final pool = available.isNotEmpty ? available : locations;
+    final location = pool[rng.nextInt(pool.length)];
     final spyIndex = rng.nextInt(players.length);
     final shuffledRoles = List<String>.from(location.roles)..shuffle(rng);
 
@@ -94,5 +100,22 @@ class SpyfallLogic {
       spyPlayer: players[spyIndex],
       startingPlayer: startingPlayer,
     );
+  }
+
+  /// Menghitung tambahan skor per pemain saat ronde Spyfall berakhir.
+  /// Warga Lokal menang: +1, Mata-mata menang: +2.
+  static Map<String, int> calculateScoreDelta(
+    SpyfallRoundSetup round,
+    SpyfallWinner winner,
+  ) {
+    final delta = <String, int>{};
+    for (final a in round.assignments) {
+      if (winner == SpyfallWinner.spy && a.isSpy) {
+        delta[a.player.id] = 2;
+      } else if (winner == SpyfallWinner.locals && !a.isSpy) {
+        delta[a.player.id] = 1;
+      }
+    }
+    return delta;
   }
 }
