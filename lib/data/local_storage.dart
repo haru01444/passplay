@@ -18,6 +18,7 @@ class LocalStorage {
   static const String _usedSpyfallIdsKey = 'passplay_used_sf_ids_v1';
   static const String _customPacksKey = 'passplay_custom_packs_v1';
   static const String _sessionScoresKey = 'passplay_session_scores_v1';
+  static const String _homeLayoutKey = 'passplay_home_layout_v1';
 
   // --- Players ---
 
@@ -306,5 +307,26 @@ class LocalStorage {
 
   static Future<void> resetScores() async {
     await saveScores(<String, int>{});
+  }
+
+  // --- Home Screen Layout Preference (carousel | grid) ---
+
+  static Future<String> loadHomeLayout() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getString(_homeLayoutKey);
+      return (val == 'grid' || val == 'carousel') ? val! : 'carousel';
+    } catch (_) {
+      return 'carousel';
+    }
+  }
+
+  static Future<void> saveHomeLayout(String layout) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_homeLayoutKey, layout);
+    } catch (e) {
+      debugPrint('Gagal menyimpan preferensi tampilan home: $e');
+    }
   }
 }
