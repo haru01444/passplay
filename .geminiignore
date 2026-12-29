@@ -1,0 +1,34 @@
+# Build & tooling outputs
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+
+# Android / Gradle caches & local config
+android/.gradle/
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/local.properties
+android/captures/
+
+# IDE & OS metadata
+.idea/
+.vscode/
+.DS_Store
+*.iml
+
+# Logs & binaries
+*.log
+*.apk
+*.aab
+*.ipa
+*.so
+*.dex
+*.jar
+*.class
+*.zip
+*.tar.gz
