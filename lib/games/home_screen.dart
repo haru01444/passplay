@@ -2,7 +2,15 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/models/game_catalog_item.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_shapes.dart';
+import '../core/theme/app_text_styles.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/audio_service.dart';
+import '../core/widgets/pp_bottom_navigation.dart';
+import '../core/widgets/pp_button.dart';
+import '../core/widgets/pp_game_card.dart';
+import '../core/widgets/pp_panel.dart';
 import '../data/local_storage.dart';
 import 'lobby_screen.dart';
 import 'scoreboard_screen.dart';
@@ -29,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _pageController = PageController(viewportFraction: 0.78);
     _loadLayoutPreference();
+    AudioService.instance.init();
   }
 
   @override
@@ -144,6 +153,55 @@ class _HomeScreenState extends State<HomeScreen> {
                   Navigator.of(ctx).pop();
                 },
               ),
+              StatefulBuilder(
+                builder: (_, setSheetState) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Efek Suara (SFX)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Suara klik tombol & geser kartu.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        value: AudioService.instance.sfxEnabled,
+                        onChanged: (val) async {
+                          await AudioService.instance.setSfxEnabled(val);
+                          if (val) AudioService.instance.playTap();
+                          setSheetState(() {});
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Musik Latar (BGM)',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Opsional — taruh file di assets/audio/bgm_home.mp3.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        value: AudioService.instance.bgmEnabled,
+                        onChanged: (val) async {
+                          await AudioService.instance.setBgmEnabled(val);
+                          if (val) await AudioService.instance.playHomeBgm();
+                          setSheetState(() {});
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
               const Divider(height: 24),
               const Text(
                 'PassPlay • 100% Offline Pass-and-Play Party Games',
@@ -169,16 +227,16 @@ class _HomeScreenState extends State<HomeScreen> {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Color(0xFF0A2E75),
+        systemNavigationBarColor: AppColors.deepNavy,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF0B3F9E),
+        backgroundColor: AppColors.midnightBlue,
         body: Stack(
           children: [
-            // Background royal blue dengan aksen gelombang & titik dekoratif
+            // Background Midnight Blue + subtle Ambient Geometry (Handoff V2.1 - LOCKED)
             const Positioned.fill(
-              child: CustomPaint(painter: _ArcadeBgPainter()),
+              child: CustomPaint(painter: _AmbientGeometryPainter()),
             ),
             SafeArea(
               bottom: false,
@@ -188,12 +246,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
                     child: _buildHeader(),
-                  ),
-
-                  // Banner Lobby
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: _buildLobbyBanner(),
                   ),
 
                   // Section Header + Toggle Grid / Carousel
@@ -228,176 +280,36 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHeader() {
     return Row(
       children: [
-        Container(
+        Image.asset(
+          'assets/images/brand/logo.png',
           width: 48,
           height: 48,
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: const Color(0xFF7DD3FC),
-              width: 2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF02AFEB).withValues(alpha: 0.45),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              'assets/images/passplay_logo.png',
-              fit: BoxFit.contain,
-            ),
-          ),
+          fit: BoxFit.contain,
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'PASSPLAY',
-                style: AppTheme.mono(
-                  size: 21,
-                  weight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 1.4,
-                ),
-              ),
-              Text(
-                '${_games.length} game offline • pass-and-play',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Image.asset(
+              'assets/images/brand/title_faceted.png',
+              height: 26,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              semanticLabel: 'PASSPLAY',
+            ),
           ),
         ),
-        // Trophy (Skor)
-        _HeaderCircleButton(
-          tooltip: 'Papan skor sesi',
-          bgColor: const Color(0xFFFEC409),
-          borderColor: const Color(0xFFFFE580),
-          icon: Icons.emoji_events_rounded,
-          iconColor: const Color(0xFFB45309),
-          onTap: _openScoreboard,
-        ),
-        const SizedBox(width: 8),
-        // Paket Kata
-        _HeaderCircleButton(
-          tooltip: 'Paket kata kustom',
-          bgColor: const Color(0xFF1D4ED8).withValues(alpha: 0.72),
-          borderColor: Colors.white.withValues(alpha: 0.3),
-          icon: Icons.style_rounded,
-          iconColor: Colors.white,
-          onTap: _openCustomPacks,
-        ),
-        const SizedBox(width: 8),
         // Settings / Pengaturan tampilan
-        _HeaderCircleButton(
+        _HeaderUtilityButton(
           tooltip: 'Pengaturan',
-          bgColor: const Color(0xFF1D4ED8).withValues(alpha: 0.72),
-          borderColor: Colors.white.withValues(alpha: 0.3),
+          bgColor: AppColors.surfaceBlue,
+          borderColor: AppColors.surfaceEdge,
+          depthColor: AppColors.deepNavy,
           icon: Icons.settings_rounded,
-          iconColor: Colors.white,
+          iconColor: AppColors.warmCream,
           onTap: _showSettingsSheet,
         ),
       ],
-    );
-  }
-
-  Widget _buildLobbyBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1246A6).withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: const Color(0xFF60A5FA).withValues(alpha: 0.45),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.16),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Text('🎉', style: TextStyle(fontSize: 20)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Pilih kartu game favoritmu, lalu atur pemain di Lobby!',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.white.withValues(alpha: 0.95),
-                fontWeight: FontWeight.w600,
-                height: 1.25,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _openLobby(_activeGame),
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF8C2B), Color(0xFFEF4B0F)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: const Color(0xFFFFCFA0).withValues(alpha: 0.65),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEF4B0F).withValues(alpha: 0.45),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'LOBBY',
-                      style: AppTheme.mono(
-                        size: 11.5,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                      size: 14,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -406,16 +318,15 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         RichText(
           text: TextSpan(
-            style: AppTheme.mono(
-              size: 16,
-              weight: FontWeight.w800,
-              letterSpacing: 1.0,
-            ),
+            style: AppTextStyles.sectionHeading(),
             children: const [
-              TextSpan(text: 'PILIH ', style: TextStyle(color: Colors.white)),
+              TextSpan(
+                text: 'PILIH ',
+                style: TextStyle(color: AppColors.warmCream),
+              ),
               TextSpan(
                 text: 'GAME',
-                style: TextStyle(color: Color(0xFFFEC409)),
+                style: TextStyle(color: AppColors.actionGold),
               ),
             ],
           ),
@@ -424,10 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: Container(
             height: 2,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(999),
-            ),
+            color: AppColors.surfaceEdge,
           ),
         ),
         const SizedBox(width: 12),
@@ -436,28 +344,27 @@ class _HomeScreenState extends State<HomeScreen> {
               ? 'Ubah ke tampilan Carousel (1-1)'
               : 'Ubah ke tampilan Grid (2 kolom)',
           child: Material(
-            color: const Color(0xFF1D4ED8).withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.surfaceBlue,
+            shape: ChamferedShapeBorder(
+              chamfer: AppShapes.utilityChamfer,
+              side: BorderSide(
+                color: _isGridMode ? AppColors.actionGold : AppColors.surfaceEdge,
+                width: 1.5,
+              ),
+            ),
             child: InkWell(
               onTap: _toggleLayoutMode,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _isGridMode
-                        ? const Color(0xFFFEC409)
-                        : Colors.white.withValues(alpha: 0.35),
-                    width: 1.5,
-                  ),
-                ),
+              customBorder: const ChamferedShapeBorder(
+                chamfer: AppShapes.utilityChamfer,
+              ),
+              child: SizedBox(
+                width: 48,
+                height: 48,
                 child: Icon(
                   _isGridMode
                       ? Icons.view_carousel_rounded
                       : Icons.grid_view_rounded,
-                  color: const Color(0xFFFEC409),
+                  color: AppColors.actionGold,
                   size: 21,
                 ),
               ),
@@ -481,6 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemCount: _games.length,
                 onPageChanged: (index) {
                   setState(() => _currentIndex = index);
+                  AudioService.instance.playSlide();
                 },
                 itemBuilder: (context, index) {
                   final game = _games[index];
@@ -518,26 +426,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
               ),
-
-              // Tombol panah kiri
-              if (_currentIndex > 0)
-                Positioned(
-                  left: 6,
-                  child: _CarouselArrowButton(
-                    icon: Icons.chevron_left_rounded,
-                    onTap: () => _jumpToPage(_currentIndex - 1),
-                  ),
-                ),
-
-              // Tombol panah kanan
-              if (_currentIndex < _games.length - 1)
-                Positioned(
-                  right: 6,
-                  child: _CarouselArrowButton(
-                    icon: Icons.chevron_right_rounded,
-                    onTap: () => _jumpToPage(_currentIndex + 1),
-                  ),
-                ),
             ],
           ),
         ),
@@ -598,117 +486,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBottomNav() {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Container(
-              height: 62,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF103F9A).withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: const Color(0xFF60A5FA).withValues(alpha: 0.4),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _NavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isActive: true,
-                    onTap: () {
-                      if (_isGridMode) _toggleLayoutMode();
-                      _jumpToPage(0);
-                    },
-                  ),
-                  _NavItem(
-                    icon: Icons.groups_rounded,
-                    label: 'Lobby',
-                    onTap: () => _openLobby(_activeGame),
-                  ),
-                  const SizedBox(width: 62), // ruang tombol tengah
-                  _NavItem(
-                    icon: Icons.emoji_events_outlined,
-                    label: 'Skor',
-                    onTap: _openScoreboard,
-                  ),
-                  _NavItem(
-                    icon: Icons.style_outlined,
-                    label: 'Paket',
-                    onTap: _openCustomPacks,
-                  ),
-                ],
-              ),
-            ),
-            // Tombol tengah Games (toggle Carousel/Grid)
-            Positioned(
-              top: -14,
-              child: GestureDetector(
-                onTap: _toggleLayoutMode,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFE566), Color(0xFFF5A600)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: const Color(0xFFFFF3B0),
-                          width: 2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFFEC409).withValues(alpha: 0.55),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        _isGridMode
-                            ? Icons.grid_view_rounded
-                            : Icons.sports_esports_rounded,
-                        color: const Color(0xFF451A03),
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _isGridMode ? 'Grid' : 'Games',
-                      style: AppTheme.mono(
-                        size: 10,
-                        weight: FontWeight.w800,
-                        color: const Color(0xFFFEC409),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+    return PpBottomNavigation(
+      items: [
+        PpNavDestination(
+          icon: Icons.home_rounded,
+          label: 'Home',
+          isActive: !_isGridMode,
+          onTap: () {
+            if (_isGridMode) _toggleLayoutMode();
+            _jumpToPage(0);
+          },
         ),
-      ),
+        PpNavDestination(
+          icon: Icons.groups_rounded,
+          label: 'Lobby',
+          onTap: () => _openLobby(_activeGame),
+        ),
+        PpNavDestination(
+          icon: _isGridMode
+              ? Icons.grid_view_rounded
+              : Icons.sports_esports_rounded,
+          label: _isGridMode ? 'Grid' : 'Games',
+          isActive: _isGridMode,
+          onTap: _toggleLayoutMode,
+        ),
+        PpNavDestination(
+          icon: Icons.emoji_events_outlined,
+          label: 'Skor',
+          onTap: _openScoreboard,
+        ),
+        PpNavDestination(
+          icon: Icons.style_outlined,
+          label: 'Paket',
+          onTap: _openCustomPacks,
+        ),
+      ],
     );
   }
 }
@@ -726,33 +538,25 @@ class _HeroGameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          colors: [game.gradientTop, game.gradientBottom],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.65),
-          width: 2.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+    // LOCKED: UNDERCOVER uses Warm Cream + Orange frame.
+    // Other games use provisional frame derived from existing palette (PENDING approval).
+    final frameTheme = game.id == 'undercover'
+        ? GameCardFrameTheme.undercover
+        : GameCardFrameTheme.provisionalFrom(
+            game.cardBaseColor ?? game.gradientBottom,
+            game.accentColor,
+          );
+
+    return PpGameCardFrame(
+      frameTheme: frameTheme,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [game.gradientTop, game.gradientBottom],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
-          BoxShadow(
-            color: game.gradientTop.withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
+        ),
         child: Stack(
           children: [
             if (game.hasLayeredAssets) ...[
@@ -911,10 +715,10 @@ class _HeroGameCard extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: Colors.white.withValues(alpha: 0.95),
-                                  fontWeight: FontWeight.w600,
+                                style: AppTextStyles.body(
+                                  color: AppColors.warmCream,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
                                   height: 1.3,
                                 ),
                               ),
@@ -924,11 +728,14 @@ class _HeroGameCard extends StatelessWidget {
                                   horizontal: 12,
                                   vertical: 5,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.3),
+                                decoration: ShapeDecoration(
+                                  color: Colors.black.withValues(alpha: 0.28),
+                                  shape: ChamferedShapeBorder(
+                                    chamfer: 6,
+                                    side: BorderSide(
+                                      color: AppColors.warmCream
+                                          .withValues(alpha: 0.32),
+                                    ),
                                   ),
                                 ),
                                 child: Row(
@@ -942,101 +749,36 @@ class _HeroGameCard extends StatelessWidget {
                                     const SizedBox(width: 6),
                                     Text(
                                       '${game.playerRangeLabel} • Offline',
-                                      style: AppTheme.mono(
-                                        size: 10.5,
-                                        weight: FontWeight.w700,
-                                        color: Colors.white,
+                                      style: AppTextStyles.metadata(
+                                        color: AppColors.warmCream,
+                                        fontSize: 11.5,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               const Spacer(),
-                              Row(
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Expanded(
-                                    flex: 6,
-                                    child: GestureDetector(
-                                      onTap: onPlay,
-                                      child: Container(
-                                        height: 46,
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFFFFEE58),
-                                              Color(0xFFFBC02D),
-                                            ],
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          border: Border.all(
-                                            color: const Color(0xFFFFF9C4),
-                                            width: 1.5,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFFB45309)
-                                                  .withValues(alpha: 0.5),
-                                              blurRadius: 0,
-                                              offset: const Offset(0, 3),
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              'MAIN SEKARANG',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w900,
-                                                color: Color(0xFF3E1C00),
-                                                letterSpacing: 0.3,
-                                              ),
-                                            ),
-                                            SizedBox(width: 3),
-                                            Icon(
-                                              Icons.chevron_right_rounded,
-                                              size: 18,
-                                              color: Color(0xFF3E1C00),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                                  PpButton(
+                                    label: 'MAIN SEKARANG',
+                                    trailingIcon: Icons.chevron_right_rounded,
+                                    variant: PpButtonVariant.primary,
+                                    height: 48,
+                                    onPressed: onPlay,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    flex: 4,
-                                    child: GestureDetector(
-                                      onTap: onSetup,
-                                      child: Container(
-                                        height: 46,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.16),
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                          border: Border.all(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.6),
-                                            width: 1.4,
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'Atur Pemain',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                  const SizedBox(height: 8),
+                                  PpButton(
+                                    label: 'Atur Pemain',
+                                    variant: PpButtonVariant.secondary,
+                                    height: 48,
+                                    secondaryFill:
+                                        Colors.black.withValues(alpha: 0.24),
+                                    secondaryBorder: AppColors.warmCream
+                                        .withValues(alpha: 0.55),
+                                    onPressed: onSetup,
                                   ),
                                 ],
                               ),
@@ -1248,34 +990,31 @@ class _GridGameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [game.gradientTop, game.gradientBottom],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.5),
-          width: 1.6,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
+    final frameTheme = game.id == 'undercover'
+        ? GameCardFrameTheme.undercover
+        : GameCardFrameTheme.provisionalFrom(
+            game.cardBaseColor ?? game.gradientBottom,
+            game.accentColor,
+          );
+
+    return PpGameCardFrame(
+      frameTheme: frameTheme,
+      chamfer: 14,
+      frameThickness: 3.5,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [game.gradientTop, game.gradientBottom],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1398,6 +1137,7 @@ class _GridGameCard extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -1407,16 +1147,10 @@ class _ComingSoonGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return PpPanel(
+      level: PpSurfaceLevel.secondary,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.35),
-          width: 1.4,
-        ),
-      ),
+      chamfer: 14,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1424,35 +1158,31 @@ class _ComingSoonGridCard extends StatelessWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(13),
+            decoration: const ShapeDecoration(
+              color: AppColors.surfaceBlueDark,
+              shape: ChamferedShapeBorder(
+                chamfer: 8,
+                side: BorderSide(color: AppColors.surfaceEdge, width: 1.2),
+              ),
             ),
             child: const Icon(
               Icons.auto_awesome_rounded,
-              color: Color(0xFFFEC409),
+              color: AppColors.actionGold,
               size: 22,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Coming Soon',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
+            style: AppTextStyles.componentHeading(color: AppColors.warmCream)
+                .copyWith(fontSize: 15),
           ),
           const SizedBox(height: 4),
           Text(
             'Game fase berikutnya sedang disiapkan.',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: Colors.white.withValues(alpha: 0.8),
-              height: 1.25,
-            ),
+            style: AppTextStyles.metadata(color: AppColors.mutedBlue),
           ),
         ],
       ),
@@ -1460,11 +1190,12 @@ class _ComingSoonGridCard extends StatelessWidget {
   }
 }
 
-class _HeaderCircleButton extends StatelessWidget {
-  const _HeaderCircleButton({
+class _HeaderUtilityButton extends StatelessWidget {
+  const _HeaderUtilityButton({
     required this.tooltip,
     required this.bgColor,
     required this.borderColor,
+    required this.depthColor,
     required this.icon,
     required this.iconColor,
     required this.onTap,
@@ -1473,6 +1204,7 @@ class _HeaderCircleButton extends StatelessWidget {
   final String tooltip;
   final Color bgColor;
   final Color borderColor;
+  final Color depthColor;
   final IconData icon;
   final Color iconColor;
   final VoidCallback onTap;
@@ -1481,179 +1213,130 @@ class _HeaderCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: bgColor,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: borderColor, width: 1.6),
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const ChamferedShapeBorder(
+              chamfer: AppShapes.utilityChamfer,
             ),
-            child: Icon(icon, color: iconColor, size: 21),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CarouselArrowButton extends StatelessWidget {
-  const _CarouselArrowButton({
-    required this.icon,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF1D4ED8).withValues(alpha: 0.82),
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.65),
-              width: 1.5,
-            ),
-          ),
-          child: Icon(icon, color: Colors.white, size: 22),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.isActive = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isActive
-        ? const Color(0xFFFEC409)
-        : Colors.white.withValues(alpha: 0.82);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                color: color,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: ShapeDecoration(
+                    color: bgColor,
+                    shape: ChamferedShapeBorder(
+                      chamfer: AppShapes.utilityChamfer,
+                      side: BorderSide(color: borderColor, width: 1.4),
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: depthColor,
+                        offset: const Offset(0, 2.5),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, color: iconColor, size: 20),
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _ArcadeBgPainter extends CustomPainter {
-  const _ArcadeBgPainter();
+/// Midnight Blue + subtle Ambient Geometry background (Handoff V2.1 Section 2 - LOCKED).
+class _AmbientGeometryPainter extends CustomPainter {
+  const _AmbientGeometryPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
     final bgPaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF0A3A9B), Color(0xFF0B55C4), Color(0xFF082D78)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
+        colors: [
+          AppColors.midnightBlue,
+          Color(0xFF0E2644),
+          AppColors.deepNavy,
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, bgPaint);
 
-    // Gelombang lembut biru terang di atas & tengah
-    final wavePaint = Paint()
-      ..color = const Color(0xFF1E88E5).withValues(alpha: 0.25);
-    final wave1 = Path()
-      ..moveTo(0, size.height * 0.16)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.06,
-        size.width,
-        size.height * 0.22,
-      )
-      ..lineTo(size.width, 0)
-      ..lineTo(0, 0)
-      ..close();
-    canvas.drawPath(wave1, wavePaint);
-
-    final wave2 = Path()
-      ..moveTo(0, size.height * 0.78)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        size.height * 0.68,
-        size.width,
-        size.height * 0.84,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(wave2, Paint()..color = const Color(0xFF0284C7).withValues(alpha: 0.22));
-
-    // Aksen pita kuning di pojok kiri bawah
-    final yellowRibbon = Path()
-      ..moveTo(0, size.height * 0.80)
-      ..quadraticBezierTo(
-        size.width * 0.14,
-        size.height * 0.86,
-        size.width * 0.32,
-        size.height * 0.96,
-      )
-      ..lineTo(0, size.height * 0.91)
+    // Subtle large geometric facets (kept quiet so artwork stays hero)
+    final topFacet = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.62, 0)
+      ..lineTo(w * 0.28, h * 0.26)
+      ..lineTo(0, h * 0.18)
       ..close();
     canvas.drawPath(
-      yellowRibbon,
-      Paint()..color = const Color(0xFFFEC409).withValues(alpha: 0.85),
+      topFacet,
+      Paint()..color = AppColors.surfaceBlue.withValues(alpha: 0.42),
     );
 
-    // Pola titik dekoratif kiri & kanan
-    final dotPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14);
-    for (int r = 0; r < 5; r++) {
-      for (int c = 0; c < 3; c++) {
-        canvas.drawCircle(
-          Offset(14.0 + c * 11.0, size.height * 0.36 + r * 11.0),
-          2.2,
-          dotPaint,
-        );
-        canvas.drawCircle(
-          Offset(size.width - 14.0 - c * 11.0, size.height * 0.80 + r * 11.0),
-          2.2,
-          dotPaint,
-        );
-      }
-    }
+    final rightFacet = Path()
+      ..moveTo(w, h * 0.12)
+      ..lineTo(w, h * 0.56)
+      ..lineTo(w * 0.68, h * 0.38)
+      ..close();
+    canvas.drawPath(
+      rightFacet,
+      Paint()..color = AppColors.brandCyan.withValues(alpha: 0.05),
+    );
+
+    final bottomLeftFacet = Path()
+      ..moveTo(0, h * 0.72)
+      ..lineTo(w * 0.38, h * 0.92)
+      ..lineTo(w * 0.18, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(
+      bottomLeftFacet,
+      Paint()..color = AppColors.surfaceBlue.withValues(alpha: 0.38),
+    );
+
+    // Restrained corner brand accent chips (echoing reference V2.1 boards)
+    final tlAccent = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.14, 0)
+      ..lineTo(0, h * 0.055)
+      ..close();
+    canvas.drawPath(
+      tlAccent,
+      Paint()..color = AppColors.brandOrange.withValues(alpha: 0.16),
+    );
+
+    final brAccent = Path()
+      ..moveTo(w, h * 0.88)
+      ..lineTo(w, h)
+      ..lineTo(w * 0.74, h)
+      ..close();
+    canvas.drawPath(
+      brAccent,
+      Paint()..color = AppColors.actionGold.withValues(alpha: 0.14),
+    );
+
+    // Hairline geometric diagonal guides
+    final linePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = AppColors.brandCyan.withValues(alpha: 0.07);
+    canvas.drawLine(Offset(0, h * 0.22), Offset(w * 0.45, 0), linePaint);
+    canvas.drawLine(Offset(w * 0.58, h), Offset(w, h * 0.76), linePaint);
   }
 
   @override

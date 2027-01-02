@@ -19,6 +19,8 @@ class LocalStorage {
   static const String _customPacksKey = 'passplay_custom_packs_v1';
   static const String _sessionScoresKey = 'passplay_session_scores_v1';
   static const String _homeLayoutKey = 'passplay_home_layout_v1';
+  static const String _sfxEnabledKey = 'passplay_sfx_enabled_v1';
+  static const String _bgmEnabledKey = 'passplay_bgm_enabled_v1';
 
   // --- Players ---
 
@@ -327,6 +329,44 @@ class LocalStorage {
       await prefs.setString(_homeLayoutKey, layout);
     } catch (e) {
       debugPrint('Gagal menyimpan preferensi tampilan home: $e');
+    }
+  }
+
+  // --- Audio Preferences (SFX & BGM) ---
+
+  static Future<bool> loadSfxEnabled() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_sfxEnabledKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> saveSfxEnabled(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_sfxEnabledKey, enabled);
+    } catch (e) {
+      debugPrint('Gagal menyimpan preferensi SFX: $e');
+    }
+  }
+
+  static Future<bool> loadBgmEnabled() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_bgmEnabledKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> saveBgmEnabled(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_bgmEnabledKey, enabled);
+    } catch (e) {
+      debugPrint('Gagal menyimpan preferensi BGM: $e');
     }
   }
 }

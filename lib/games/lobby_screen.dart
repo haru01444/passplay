@@ -1,9 +1,16 @@
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/models/custom_word_pack.dart';
 import '../core/models/game_catalog_item.dart';
 import '../core/models/player.dart';
 import '../core/models/player_group.dart';
-import '../core/theme/app_theme.dart';
+import '../core/theme/app_colors.dart';
+import '../core/theme/app_shapes.dart';
+import '../core/theme/app_text_styles.dart';
+import '../core/utils/audio_service.dart';
+import '../core/widgets/pp_button.dart';
+import '../core/widgets/pp_panel.dart';
 import '../data/local_storage.dart';
 import 'chameleon/chameleon_screen.dart';
 import 'fake_artist/fake_artist_screen.dart';
@@ -16,9 +23,9 @@ import 'wavelength/wavelength_screen.dart';
 import 'werewolf/werewolf_screen.dart';
 import 'who_am_i/who_am_i_screen.dart';
 
-/// Layar Lobby / Setup sebelum memulai sesi permainan PassPlay.
-/// Mendukung input pemain manual, import grup/riwayat dari `shared_preferences`,
-/// simpan grup baru, validasi minimal & duplikat nama, serta pengaturan game.
+/// PASSPLAY V2.1 Lobby Screen (2-Step Flow):
+/// - Langkah 1: Meja Pemain (2-column chamfered roster grid + Add/Edit modal).
+/// - Langkah 2: Aturan Sesi (visual role bar, role cards +/-, discussion timer).
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({
     super.key,
@@ -32,19 +39,19 @@ class LobbyScreen extends StatefulWidget {
 }
 
 class _LobbyScreenState extends State<LobbyScreen> {
-  final TextEditingController _nameController = TextEditingController();
+  final math.Random _rng = math.Random();
   final List<Player> _players = [];
   List<PlayerGroup> _savedGroups = [];
   List<String> _recentNames = [];
   List<CustomWordPack> _customPacks = [];
 
+  int _step = 0; // 0 = Meja Pemain, 1 = Aturan Sesi
   int _discussionMinutes = 5;
   int _undercoverCount = 1;
   int _mrWhiteCount = 0;
   CustomWordPack? _selectedPack;
 
   bool _isLoading = true;
-  String? _inputError;
 
   GameCatalogItem get _game => widget.game;
 
@@ -52,12 +59,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void initState() {
     super.initState();
     _loadInitialData();
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadInitialData() async {
@@ -103,46 +104,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
     }
   }
 
-  bool _isDuplicateName(String rawName) {
+  bool _isDuplicateName(String rawName, {String? excludePlayerId}) {
     final lower = rawName.toLowerCase();
-    return _players.any((p) => p.name.toLowerCase() == lower);
-  }
-
-  void _addPlayer() {
-    final raw = _nameController.text.trim();
-    if (raw.isEmpty) {
-      setState(() => _inputError = 'Nama pemain tidak boleh kosong.');
-      return;
-    }
-    if (_isDuplicateName(raw)) {
-      setState(() => _inputError = 'Nama "$raw" sudah ada di daftar.');
-      return;
-    }
-    if (_players.length >= _game.maxPlayers) {
-      setState(
-        () => _inputError = 'Maksimal ${_game.maxPlayers} pemain untuk game ini.',
-      );
-      return;
-    }
-
-    final newPlayer = Player(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: raw,
+    return _players.any(
+      (p) => p.id != excludePlayerId && p.name.toLowerCase() == lower,
     );
-    setState(() {
-      _players.add(newPlayer);
-      _inputError = null;
-      _nameController.clear();
-      _rebalanceUndercoverRoles();
-    });
-    _persistActivePlayers();
   }
 
-  void _addPlayerByName(String rawName) {
+  void _addPlayerByName(String rawName, {String? avatarId}) {
     final trimmed = rawName.trim();
     if (trimmed.isEmpty) return;
     if (_isDuplicateName(trimmed)) {
-      _showSnack('Nama "$trimmed" sudah ada di daftar.');
+      _showSnack('Nama "$trimmed" sudah ada di meja.');
       return;
     }
     if (_players.length >= _game.maxPlayers) {
@@ -154,9 +127,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
         Player(
           id: '${DateTime.now().microsecondsSinceEpoch}_${trimmed.hashCode}',
           name: trimmed,
+          avatarId: avatarId ??
+              PlayerAvatar.all[_rng.nextInt(PlayerAvatar.all.length)].key,
         ),
       );
-      _inputError = null;
       _rebalanceUndercoverRoles();
     });
     _persistActivePlayers();
@@ -173,7 +147,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
   void _clearAllPlayers() {
     setState(() {
       _players.clear();
-      _inputError = null;
       _rebalanceUndercoverRoles();
     });
     _persistActivePlayers();
@@ -193,9 +166,443 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   void _showSnack(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        backgroundColor: AppColors.surfaceBlue,
+        content: Text(
+          message,
+          style: AppTextStyles.body(color: AppColors.warmCream, fontSize: 13),
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: const ChamferedShapeBorder(
+          chamfer: AppShapes.utilityChamfer,
+          side: BorderSide(color: AppColors.surfaceEdge),
+        ),
+      ),
     );
   }
+
+  // --- Add / Edit Player Modal ---
+
+  Future<void> _openPlayerModal({Player? existing}) async {
+    final isEdit = existing != null;
+    if (!isEdit && _players.length >= _game.maxPlayers) {
+      _showSnack('Meja penuh! Maksimal ${_game.maxPlayers} pemain.');
+      return;
+    }
+
+    final controller = TextEditingController(text: existing?.name ?? '');
+    // Null means "ACAK" (random) — default when adding a new player.
+    String? selectedAvatar = existing?.avatarId;
+    String? errorText;
+
+    String resolveAvatarId(String? chosen) =>
+        chosen ?? PlayerAvatar.all[_rng.nextInt(PlayerAvatar.all.length)].key;
+
+    final result = await showDialog<_PlayerModalResult>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.62),
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              shape: const ChamferedShapeBorder(chamfer: 18),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+              child: CustomPaint(
+                painter: const _ModalFramePainter(),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                isEdit ? 'EDIT PEMAIN' : 'TAMBAH PEMAIN',
+                                style: AppTextStyles.sectionHeading(
+                                  color: AppColors.warmCream,
+                                  letterSpacing: 0.8,
+                                ),
+                              ),
+                            ),
+                            _LobbyIconButton(
+                              icon: Icons.close_rounded,
+                              tooltip: 'Tutup',
+                              size: 36,
+                              onTap: () => Navigator.of(dialogCtx).pop(),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Full-width golden-framed selected character preview
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              width: double.infinity,
+                              height: 140,
+                              padding: const EdgeInsets.all(4.5),
+                                decoration: const ShapeDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color(0xFFFFDF7A),
+                                      AppColors.actionGold,
+                                      AppColors.goldDepth,
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  shape: ChamferedShapeBorder(
+                                    chamfer: 14,
+                                    side: BorderSide(
+                                      color: Color(0xFFFFF3B8),
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                child: ClipPath(
+                                  clipper: const ChamferedClipper(chamfer: 10),
+                                  child: CustomPaint(
+                                    painter: const _PlayerPortraitBgPainter(),
+                                    child: selectedAvatar == null
+                                        ? Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              const Text(
+                                                '?',
+                                                style: TextStyle(
+                                                  fontSize: 44,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: AppColors.actionGold,
+                                                  height: 1.0,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                'ACAK',
+                                                style: AppTextStyles.metadata(
+                                                  color: AppColors.warmCream,
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ).copyWith(letterSpacing: 1.0),
+                                              ),
+                                            ],
+                                          )
+                                        : Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              6,
+                                              6,
+                                              6,
+                                              0,
+                                            ),
+                                            child: Image.asset(
+                                              PlayerAvatar.assetFor(
+                                                selectedAvatar,
+                                              ),
+                                              fit: BoxFit.contain,
+                                              alignment: Alignment.bottomCenter,
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                selectedAvatar == null
+                                    ? 'KARAKTER ACAK'
+                                    : 'KARAKTER TERPILIH',
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.metadata(
+                                  color: AppColors.mutedBlue,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ).copyWith(letterSpacing: 0.9),
+                              ),
+                            ],
+                          ),
+                        const SizedBox(height: 14),
+
+                        Text(
+                          'NAMA PEMAIN',
+                          style: AppTextStyles.metadata(
+                            color: AppColors.mutedBlue,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ).copyWith(letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: controller,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.done,
+                          style: AppTextStyles.body(
+                            color: AppColors.warmCream,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          cursorColor: AppColors.brandCyan,
+                          onChanged: (_) {
+                            if (errorText != null) {
+                              setModalState(() => errorText = null);
+                            }
+                          },
+                          onSubmitted: (_) {
+                            final raw = controller.text.trim();
+                            if (raw.isEmpty) {
+                              setModalState(
+                                () => errorText = 'Nama pemain wajib diisi.',
+                              );
+                              return;
+                            }
+                            if (_isDuplicateName(
+                              raw,
+                              excludePlayerId: existing?.id,
+                            )) {
+                              setModalState(
+                                () => errorText = 'Nama "$raw" sudah ada.',
+                              );
+                              return;
+                            }
+                            Navigator.of(dialogCtx).pop(
+                              _PlayerModalResult.save(
+                                raw,
+                                resolveAvatarId(selectedAvatar),
+                              ),
+                            );
+                          },
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: AppColors.deepNavy,
+                            hintText: 'Contoh: Andi, Budi, Sari',
+                            hintStyle: AppTextStyles.body(
+                              color: AppColors.mutedBlue.withValues(alpha: 0.6),
+                            ),
+                            errorText: errorText,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
+                            ),
+                            border: const OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(10)),
+                              borderSide: BorderSide(color: AppColors.brandCyan, width: 1.5),
+                            ),
+                            enabledBorder: const OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(10)),
+                              borderSide: BorderSide(color: AppColors.brandCyan, width: 1.5),
+                            ),
+                            focusedBorder: const OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(10)),
+                              borderSide: BorderSide(color: AppColors.brandCyan, width: 2.0),
+                            ),
+                            errorBorder: const OutlineInputBorder(
+                              borderRadius: BorderRadius.all(Radius.circular(10)),
+                              borderSide: BorderSide(color: AppColors.brandOrange, width: 1.6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'PILIH KARAKTER',
+                          style: AppTextStyles.metadata(
+                            color: AppColors.mutedBlue,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ).copyWith(letterSpacing: 0.8),
+                        ),
+                        const SizedBox(height: 10),
+                        // 3x2 grid: 5 characters + 1 "? ACAK" tile
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: PlayerAvatar.all.length + 1,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: 1.28,
+                          ),
+                          itemBuilder: (_, idx) {
+                            final isRandomTile = idx == PlayerAvatar.all.length;
+                            final selected = isRandomTile
+                                ? selectedAvatar == null
+                                : PlayerAvatar.all[idx].key == selectedAvatar;
+
+                            return GestureDetector(
+                              onTap: () {
+                                AudioService.instance.playTap();
+                                setModalState(() {
+                                  selectedAvatar = isRandomTile
+                                      ? null
+                                      : PlayerAvatar.all[idx].key;
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 140),
+                                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                                decoration: ShapeDecoration(
+                                  color: selected
+                                      ? AppColors.surfaceBlueLight
+                                      : AppColors.deepNavy,
+                                  shape: ChamferedShapeBorder(
+                                    chamfer: 9,
+                                    side: BorderSide(
+                                      color: selected
+                                          ? AppColors.actionGold
+                                          : AppColors.surfaceEdge,
+                                      width: selected ? 2.4 : 1.2,
+                                    ),
+                                  ),
+                                ),
+                                child: isRandomTile
+                                    ? Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Text(
+                                            '?',
+                                            style: TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w900,
+                                              color: AppColors.actionGold,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 1),
+                                          Text(
+                                            'ACAK',
+                                            style: AppTextStyles.metadata(
+                                              color: AppColors.warmCream,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                            ).copyWith(letterSpacing: 0.7),
+                                          ),
+                                        ],
+                                      )
+                                    : Image.asset(
+                                        PlayerAvatar.all[idx].value,
+                                        fit: BoxFit.contain,
+                                        alignment: Alignment.bottomCenter,
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: PpButton(
+                                label: isEdit ? 'Hapus' : 'Batal',
+                                leadingIcon: isEdit
+                                    ? Icons.delete_outline_rounded
+                                    : null,
+                                variant: PpButtonVariant.secondary,
+                                height: 48,
+                                secondaryFill: isEdit
+                                    ? const Color(0xFF5A2525)
+                                    : AppColors.deepNavy,
+                                secondaryBorder: isEdit
+                                    ? AppColors.brandOrange
+                                    : AppColors.surfaceEdge,
+                                onPressed: () {
+                                  if (isEdit) {
+                                    Navigator.of(dialogCtx)
+                                        .pop(const _PlayerModalResult.delete());
+                                  } else {
+                                    Navigator.of(dialogCtx).pop();
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 6,
+                              child: PpButton(
+                                label: 'SIMPAN',
+                                variant: PpButtonVariant.primary,
+                                height: 48,
+                                onPressed: () {
+                                  final raw = controller.text.trim();
+                                  if (raw.isEmpty) {
+                                    setModalState(
+                                      () => errorText =
+                                          'Nama pemain wajib diisi.',
+                                    );
+                                    return;
+                                  }
+                                  if (_isDuplicateName(
+                                    raw,
+                                    excludePlayerId: existing?.id,
+                                  )) {
+                                    setModalState(
+                                      () => errorText =
+                                          'Nama "$raw" sudah ada di meja.',
+                                    );
+                                    return;
+                                  }
+                                  Navigator.of(dialogCtx).pop(
+                                    _PlayerModalResult.save(
+                                      raw,
+                                      resolveAvatarId(selectedAvatar),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      controller.dispose,
+    );
+    if (result == null || !mounted) return;
+
+    if (result.isDelete && existing != null) {
+      _removePlayer(existing);
+      return;
+    }
+
+    final savedName = result.name;
+    final savedAvatar = result.avatarId;
+    if (savedName == null || savedAvatar == null) return;
+
+    if (isEdit) {
+      setState(() {
+        final idx = _players.indexWhere((p) => p.id == existing.id);
+        if (idx != -1) {
+          _players[idx] = existing.copyWith(
+            name: savedName,
+            avatarId: savedAvatar,
+          );
+        }
+      });
+      await _persistActivePlayers();
+    } else {
+      _addPlayerByName(savedName, avatarId: savedAvatar);
+    }
+  }
+
+  // --- Save Group & Import Sheets (Preserved Logic, V2.1 Styling) ---
 
   Future<void> _openSaveGroupDialog() async {
     if (_players.isEmpty) {
@@ -208,78 +615,108 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
     final groupName = await showDialog<String>(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                'SIMPAN GRUP PEMAIN',
-                style: AppTheme.mono(
-                  size: 15,
-                  weight: FontWeight.w700,
-                  color: _game.accentColor,
-                  letterSpacing: 1.0,
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              shape: const ChamferedShapeBorder(chamfer: 18),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+              child: PpPanel(
+                level: PpSurfaceLevel.primary,
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'SIMPAN GRUP PEMAIN',
+                      style: AppTextStyles.sectionHeading(
+                        color: AppColors.actionGold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Simpan ${_players.length} pemain aktif agar mudah di-import di sesi berikutnya.',
+                      style: AppTextStyles.body(
+                        color: AppColors.mutedBlue,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: controller,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.words,
+                      style: AppTextStyles.body(color: AppColors.warmCream),
+                      onChanged: (_) {
+                        if (errorText != null) {
+                          setDialogState(() => errorText = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: AppColors.deepNavy,
+                        hintText: 'Contoh: Anak Kos, Kantor, Nongkrong',
+                        hintStyle: AppTextStyles.body(
+                          color: AppColors.mutedBlue.withValues(alpha: 0.6),
+                        ),
+                        errorText: errorText,
+                        enabledBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
+                          borderSide: BorderSide(color: AppColors.brandCyan),
+                        ),
+                        focusedBorder: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
+                          borderSide:
+                              BorderSide(color: AppColors.brandCyan, width: 2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: PpButton(
+                            label: 'Batal',
+                            variant: PpButtonVariant.secondary,
+                            onPressed: () => Navigator.of(dialogCtx).pop(),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: PpButton(
+                            label: 'SIMPAN',
+                            variant: PpButtonVariant.primary,
+                            onPressed: () {
+                              final name = controller.text.trim();
+                              if (name.isEmpty) {
+                                setDialogState(
+                                  () => errorText = 'Nama grup wajib diisi.',
+                                );
+                                return;
+                              }
+                              Navigator.of(dialogCtx).pop(name);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Simpan ${_players.length} pemain aktif agar mudah di-import di sesi berikutnya.',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppTheme.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    onChanged: (_) {
-                      if (errorText != null) {
-                        setDialogState(() => errorText = null);
-                      }
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Contoh: Anak Kos, Kantor, Nongkrong',
-                      errorText: errorText,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    minimumSize: const Size(110, 42),
-                    backgroundColor: _game.accentColor,
-                    foregroundColor: AppTheme.background,
-                  ),
-                  onPressed: () {
-                    final name = controller.text.trim();
-                    if (name.isEmpty) {
-                      setDialogState(
-                        () => errorText = 'Nama grup tidak boleh kosong.',
-                      );
-                      return;
-                    }
-                    Navigator.of(dialogCtx).pop(name);
-                  },
-                  child: const Text('Simpan'),
-                ),
-              ],
             );
           },
         );
       },
     );
 
-    controller.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 350),
+      controller.dispose,
+    );
     if (groupName == null || !mounted) return;
 
     final newGroup = PlayerGroup(
@@ -325,7 +762,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
         ..clear()
         ..addAll(imported);
       _savedGroups = updatedGroups;
-      _inputError = null;
       _rebalanceUndercoverRoles();
     });
     await _persistActivePlayers();
@@ -349,9 +785,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      backgroundColor: AppColors.surfaceBlue,
+      shape: const ChamferedShapeBorder(
+        chamfer: AppShapes.panelChamfer,
+        side: BorderSide(color: AppColors.surfaceEdge, width: 1.4),
       ),
       builder: (sheetCtx) {
         return StatefulBuilder(
@@ -373,58 +810,45 @@ class _LobbyScreenState extends State<LobbyScreen> {
                     children: [
                       Center(
                         child: Container(
-                          width: 40,
+                          width: 42,
                           height: 4,
-                          decoration: BoxDecoration(
-                            color: AppTheme.border,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
+                          color: AppColors.surfaceEdge,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.group_add_rounded,
-                            color: _game.accentColor,
-                            size: 20,
+                            color: AppColors.actionGold,
+                            size: 21,
                           ),
                           const SizedBox(width: 8),
                           Text(
                             'IMPORT PEMAIN',
-                            style: AppTheme.mono(
-                              size: 15,
-                              weight: FontWeight.w700,
-                              color: _game.accentColor,
-                              letterSpacing: 1.2,
+                            style: AppTextStyles.sectionHeading(
+                              color: AppColors.warmCream,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       Text(
                         'GRUP TERSIMPAN (${_savedGroups.length})',
-                        style: AppTheme.mono(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: AppTheme.textMuted,
-                          letterSpacing: 1.2,
-                        ),
+                        style: AppTextStyles.metadata(
+                          color: AppColors.mutedBlue,
+                          fontWeight: FontWeight.w700,
+                        ).copyWith(letterSpacing: 0.8),
                       ),
                       const SizedBox(height: 10),
                       if (_savedGroups.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.border),
-                          ),
-                          child: const Text(
-                            'Belum ada grup tersimpan. Isi daftar pemain di Lobby lalu tekan "Simpan Grup".',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
+                        PpPanel(
+                          level: PpSurfaceLevel.secondary,
+                          child: Text(
+                            'Belum ada grup tersimpan. Isi daftar pemain di Meja lalu tekan "Simpan Grup".',
+                            style: AppTextStyles.body(
+                              color: AppColors.mutedBlue,
+                              fontSize: 12.5,
                             ),
                           ),
                         )
@@ -434,10 +858,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: Container(
                               padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppTheme.surfaceElevated,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: AppTheme.border),
+                              decoration: const ShapeDecoration(
+                                color: AppColors.deepNavy,
+                                shape: ChamferedShapeBorder(
+                                  chamfer: 10,
+                                  side: BorderSide(color: AppColors.surfaceEdge),
+                                ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,33 +873,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                       Expanded(
                                         child: Text(
                                           group.groupName,
-                                          style: const TextStyle(
-                                            fontSize: 15,
+                                          style: AppTextStyles.body(
+                                            color: AppColors.warmCream,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _game.bgColor,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          '${group.players.length} pemain',
-                                          style: AppTheme.mono(
-                                            size: 10,
-                                            color: _game.accentColor,
-                                          ),
+                                      Text(
+                                        '${group.players.length} org',
+                                        style: AppTextStyles.metadata(
+                                          color: AppColors.actionGold,
                                         ),
                                       ),
                                       IconButton(
                                         tooltip: 'Hapus grup',
-                                        visualDensity: VisualDensity.compact,
                                         onPressed: () async {
                                           final updated = await LocalStorage
                                               .deletePlayerGroup(group.id);
@@ -482,72 +895,55 @@ class _LobbyScreenState extends State<LobbyScreen> {
                                             () => _savedGroups = updated,
                                           );
                                           setSheetState(() {});
-                                          _showSnack(
-                                            'Grup "${group.groupName}" dihapus.',
-                                          );
                                         },
                                         icon: const Icon(
                                           Icons.delete_outline_rounded,
+                                          color: AppColors.mutedBlue,
                                           size: 19,
-                                          color: AppTheme.textMuted,
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
                                   Text(
                                     group.players.map((p) => p.name).join(', '),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.textSecondary,
+                                    style: AppTextStyles.metadata(
+                                      color: AppColors.mutedBlue,
                                     ),
                                   ),
                                   const SizedBox(height: 10),
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            minimumSize:
-                                                const Size(double.infinity, 38),
-                                            padding: EdgeInsets.zero,
-                                            textStyle: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          onPressed: () {
+                                        child: PpButton(
+                                          label: 'Ganti Semua',
+                                          variant: PpButtonVariant.primary,
+                                          compact: true,
+                                          height: 48,
+                                          onPressed: () async {
                                             Navigator.of(sheetCtx).pop();
-                                            _importGroup(
+                                            await _importGroup(
                                               group,
-                                              replace: false,
+                                              replace: true,
                                             );
                                           },
-                                          child: const Text('Gabung'),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
-                                        child: ElevatedButton(
-                                          style: ElevatedButton.styleFrom(
-                                            minimumSize:
-                                                const Size(double.infinity, 38),
-                                            padding: EdgeInsets.zero,
-                                            backgroundColor: _game.accentColor,
-                                            foregroundColor:
-                                                AppTheme.background,
-                                            textStyle: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                          onPressed: () {
+                                        child: PpButton(
+                                          label: 'Tambahkan',
+                                          variant: PpButtonVariant.secondary,
+                                          compact: true,
+                                          height: 48,
+                                          onPressed: () async {
                                             Navigator.of(sheetCtx).pop();
-                                            _importGroup(group, replace: true);
+                                            await _importGroup(
+                                              group,
+                                              replace: false,
+                                            );
                                           },
-                                          child: const Text('Pakai Grup'),
                                         ),
                                       ),
                                     ],
@@ -557,23 +953,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                             ),
                           ),
                         ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 16),
                       Text(
-                        'RIWAYAT NAMA TERAKHIR (${availableRecent.length})',
-                        style: AppTheme.mono(
-                          size: 11,
-                          weight: FontWeight.w700,
-                          color: AppTheme.textMuted,
-                          letterSpacing: 1.2,
-                        ),
+                        'RIWAYAT NAMA PEMAIN',
+                        style: AppTextStyles.metadata(
+                          color: AppColors.mutedBlue,
+                          fontWeight: FontWeight.w700,
+                        ).copyWith(letterSpacing: 0.8),
                       ),
                       const SizedBox(height: 10),
                       if (availableRecent.isEmpty)
-                        const Text(
-                          'Semua riwayat nama sudah ada di daftar aktif atau belum ada riwayat.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.textSecondary,
+                        Text(
+                          'Semua riwayat nama sudah ada di meja atau belum ada riwayat.',
+                          style: AppTextStyles.metadata(
+                            color: AppColors.mutedBlue,
                           ),
                         )
                       else
@@ -582,14 +975,23 @@ class _LobbyScreenState extends State<LobbyScreen> {
                           runSpacing: 8,
                           children: availableRecent.map((name) {
                             return ActionChip(
-                              avatar: Icon(
+                              backgroundColor: AppColors.deepNavy,
+                              side: const BorderSide(
+                                color: AppColors.surfaceEdge,
+                              ),
+                              avatar: const Icon(
                                 Icons.add_rounded,
                                 size: 16,
-                                color: _game.accentColor,
+                                color: AppColors.actionGold,
                               ),
-                              label: Text(name),
-                              backgroundColor: AppTheme.surfaceElevated,
-                              side: const BorderSide(color: AppTheme.border),
+                              label: Text(
+                                name,
+                                style: AppTextStyles.body(
+                                  color: AppColors.warmCream,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               onPressed: () {
                                 _addPlayerByName(name);
                                 setSheetState(() {});
@@ -608,9 +1010,57 @@ class _LobbyScreenState extends State<LobbyScreen> {
     );
   }
 
+  void _showLobbyOptionsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceBlue,
+      shape: const ChamferedShapeBorder(
+        chamfer: AppShapes.panelChamfer,
+        side: BorderSide(color: AppColors.surfaceEdge, width: 1.4),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'PENGATURAN LOBBY',
+                style: AppTextStyles.sectionHeading(color: AppColors.warmCream),
+              ),
+              const SizedBox(height: 12),
+              if (_players.isNotEmpty)
+                PpButton(
+                  label: 'Kosongkan Meja (${_players.length} pemain)',
+                  leadingIcon: Icons.delete_sweep_rounded,
+                  variant: PpButtonVariant.secondary,
+                  secondaryFill: const Color(0xFF5A2525),
+                  secondaryBorder: AppColors.brandOrange,
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    _clearAllPlayers();
+                  },
+                )
+              else
+                Text(
+                  'Belum ada pemain di meja.',
+                  style: AppTextStyles.body(color: AppColors.mutedBlue),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // --- Validation & Game Launch (100% Preserved) ---
+
+  bool get _hasEnoughPlayers =>
+      !_game.requiresPlayers || _players.length >= _game.minPlayers;
+
   bool get _canStartGame {
-    if (!_game.requiresPlayers) return true;
-    if (_players.length < _game.minPlayers) return false;
+    if (!_hasEnoughPlayers) return false;
     if (_game.id == 'undercover') {
       return UndercoverLogic.isValidComposition(
         totalPlayers: _players.length,
@@ -687,643 +1137,1265 @@ class _LobbyScreenState extends State<LobbyScreen> {
     );
   }
 
+  // --- UI Build ---
+
   @override
   Widget build(BuildContext context) {
-    final missingCount =
-        _game.requiresPlayers ? (_game.minPlayers - _players.length) : 0;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('LOBBY • ${_game.title.toUpperCase()}'),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: AppColors.deepNavy,
+        systemNavigationBarIconBrightness: Brightness.light,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                    children: [
-                      // Game Info Banner
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _game.accentColor.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: _game.bgColor,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: _game.accentColor.withValues(alpha: 0.45),
-                                ),
-                              ),
-                              child: Icon(
-                                _game.icon,
-                                color: _game.accentColor,
-                                size: 26,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          _game.title,
-                                          style: const TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: _game.bgColor,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          _game.playerRangeLabel,
-                                          style: AppTheme.mono(
-                                            size: 10,
-                                            color: _game.accentColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _game.shortDesc,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.textSecondary,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+      child: Scaffold(
+        backgroundColor: AppColors.midnightBlue,
+        body: Stack(
+          children: [
+            const Positioned.fill(
+              child: CustomPaint(painter: _LobbyAmbientBgPainter()),
+            ),
+            SafeArea(
+              bottom: false,
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.actionGold,
                       ),
-
-                      if (!_game.requiresPlayers) ...[
-                        const SizedBox(height: 18),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: _game.bgColor,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _game.accentColor.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: const Text(
-                            'Game ini tidak wajib mencatat nama pemain. Kamu bisa langsung mulai, atau tetap mengelola daftar pemain di bawah.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 22),
-
-                      // Player Management Header
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'PEMAIN AKTIF (${_players.length}/${_game.maxPlayers})',
-                            style: AppTheme.mono(
-                              size: 12,
-                              weight: FontWeight.w700,
-                              color: AppTheme.textMuted,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          if (_players.isNotEmpty)
-                            TextButton(
-                              onPressed: _clearAllPlayers,
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppTheme.textMuted,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 8),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text(
-                                'Hapus semua',
-                                style: TextStyle(fontSize: 12),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Manual Input
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _nameController,
-                              textCapitalization: TextCapitalization.words,
-                              onSubmitted: (_) => _addPlayer(),
-                              onChanged: (_) {
-                                if (_inputError != null) {
-                                  setState(() => _inputError = null);
-                                }
-                              },
-                              decoration: InputDecoration(
-                                hintText: 'Ketik nama pemain...',
-                                errorText: _inputError,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            height: 50,
-                            child: ElevatedButton(
-                              onPressed: _addPlayer,
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size(54, 50),
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                backgroundColor: _game.accentColor,
-                                foregroundColor: AppTheme.background,
-                              ),
-                              child: const Icon(Icons.add_rounded),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
-                      // Import & Save Group Actions
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _openImportSheet,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 44),
-                                textStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.download_rounded,
-                                size: 18,
-                              ),
-                              label: Text(
-                                _savedGroups.isEmpty
-                                    ? 'Import Pemain'
-                                    : 'Import (${_savedGroups.length})',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  _players.isEmpty ? null : _openSaveGroupDialog,
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 44),
-                                textStyle: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.bookmark_add_outlined,
-                                size: 18,
-                              ),
-                              label: const Text('Simpan Grup'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      if (_players.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppTheme.border),
-                          ),
-                          child: Text(
-                            _game.requiresPlayers
-                                ? 'Tambahkan minimal ${_game.minPlayers} pemain lewat input manual atau Import Pemain.'
-                                : 'Daftar pemain masih kosong.',
-                            style: AppTheme.mono(
-                              size: 11,
-                              color: AppTheme.textMuted,
-                            ),
-                          ),
-                        )
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _players
-                              .map(
-                                (p) => Chip(
-                                  label: Text(p.name),
-                                  backgroundColor: AppTheme.surface,
-                                  side: const BorderSide(color: AppTheme.border),
-                                  deleteIconColor: AppTheme.textMuted,
-                                  onDeleted: () => _removePlayer(p),
-                                ),
-                              )
-                              .toList(),
-                        ),
-
-                      // Game Options Section
-                      if (_game.id == 'undercover' || _game.supportsTimer) ...[
-                        const SizedBox(height: 24),
-                        Text(
-                          'PENGATURAN SESI',
-                          style: AppTheme.mono(
-                            size: 12,
-                            weight: FontWeight.w700,
-                            color: AppTheme.textMuted,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppTheme.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_game.id == 'undercover') ...[
-                                _buildUndercoverOptions(),
-                                const SizedBox(height: 14),
-                              ],
-                              if (_game.id == 'spyfall' &&
-                                  _players.length >= _game.minPlayers) ...[
-                                Text(
-                                  '${_players.length} pemain • 1 Mata-mata & ${_players.length - 1} Warga Lokal.',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppTheme.textSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                              ],
-                              if (_game.supportsTimer) ...[
-                                Text(
-                                  _game.id == 'spyfall'
-                                      ? 'Durasi Tanya-Jawab'
-                                      : 'Durasi Diskusi',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                _DurationSelector(
-                                  selectedMinutes: _discussionMinutes,
-                                  accentColor: _game.accentColor,
-                                  onSelected: (m) =>
-                                      setState(() => _discussionMinutes = m),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                // Sticky Bottom Start Button
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  decoration: const BoxDecoration(
-                    color: AppTheme.surface,
-                    border: Border(top: BorderSide(color: AppTheme.border)),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+                    )
+                  : Column(
                       children: [
-                        if (missingCount > 0) ...[
-                          Text(
-                            'Tambahkan $missingCount pemain lagi untuk memulai ${_game.title}.',
-                            style: AppTheme.mono(
-                              size: 11,
-                              color: AppTheme.textMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                        ],
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _game.accentColor,
-                            foregroundColor: AppTheme.background,
-                          ),
-                          onPressed: _canStartGame ? _startGame : null,
-                          child: Text('Mulai ${_game.title}'),
+                        // Header (Back, Logo+Wordmark, Settings)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                          child: _buildHeader(),
                         ),
+
+                        // Animated switch between Step 1 and Step 2
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: _step == 0
+                                ? _buildStep1Players()
+                                : _buildStep2Rules(),
+                          ),
+                        ),
+
+                        // Sticky bottom action bar
+                        _buildBottomBar(),
                       ],
                     ),
-                  ),
-                ),
-              ],
             ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildUndercoverOptions() {
-    final total = _players.length;
-    final enoughPlayers = total >= 3;
-    final maxSpecial = enoughPlayers ? total - 2 : 0;
-    final maxImpostors = total <= 3 ? 1 : (total - 1) ~/ 2;
-    final civilianCount = enoughPlayers
-        ? (total - _undercoverCount - _mrWhiteCount).clamp(0, total)
-        : 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader() {
+    return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppTheme.surfaceElevated,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppTheme.border),
-          ),
+        _LobbyIconButton(
+          icon: Icons.arrow_back_rounded,
+          tooltip: _step == 1 ? 'Kembali ke Meja Pemain' : 'Kembali ke Home',
+          onTap: () {
+            if (_step == 1) {
+              setState(() => _step = 0);
+            } else {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+        const SizedBox(width: 8),
+        Expanded(
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _RolePill(
-                label: 'WARGA',
-                count: civilianCount,
-                color: AppTheme.civilian,
+              Image.asset(
+                'assets/images/brand/logo.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.contain,
               ),
-              _RolePill(
-                label: 'UNDERCOVER',
-                count: enoughPlayers ? _undercoverCount : 0,
-                color: AppTheme.undercover,
-              ),
-              _RolePill(
-                label: 'MR. WHITE',
-                count: enoughPlayers ? _mrWhiteCount : 0,
-                color: AppTheme.mrWhite,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Image.asset(
+                  'assets/images/brand/title_faceted.png',
+                  height: 20,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'PASSPLAY',
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        _CounterRow(
-          title: 'Jumlah Undercover',
-          value: _undercoverCount,
-          accentColor: AppTheme.undercover,
-          onDecrement: enoughPlayers &&
-                  _undercoverCount > 0 &&
-                  !(_undercoverCount == 1 && _mrWhiteCount == 0)
-              ? () => setState(() => _undercoverCount--)
-              : null,
-          onIncrement: enoughPlayers &&
-                  _undercoverCount + _mrWhiteCount < maxImpostors &&
-                  _undercoverCount + _mrWhiteCount < maxSpecial
-              ? () => setState(() => _undercoverCount++)
-              : null,
+        const SizedBox(width: 8),
+        _LobbyIconButton(
+          icon: Icons.settings_rounded,
+          tooltip: 'Pengaturan Lobby',
+          onTap: _showLobbyOptionsSheet,
         ),
-        _CounterRow(
-          title: 'Jumlah Mr. White',
-          subtitle: 'Tanpa kata (menebak kata warga)',
-          value: _mrWhiteCount,
-          accentColor: AppTheme.mrWhite,
-          onDecrement: enoughPlayers &&
-                  _mrWhiteCount > 0 &&
-                  !(_mrWhiteCount == 1 && _undercoverCount == 0)
-              ? () => setState(() => _mrWhiteCount--)
-              : null,
-          onIncrement: enoughPlayers &&
-                  total >= 4 &&
-                  _undercoverCount + _mrWhiteCount < maxImpostors &&
-                  _undercoverCount + _mrWhiteCount < maxSpecial
-              ? () => setState(() => _mrWhiteCount++)
-              : null,
+      ],
+    );
+  }
+
+  Widget _buildTitleAndBadge({required String badgeText}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              'LOBBY · ',
+              style: AppTextStyles.sectionHeading(
+                color: AppColors.warmCream,
+                letterSpacing: 1.0,
+              ).copyWith(fontSize: 21, fontWeight: FontWeight.w800),
+            ),
+            if (_game.titleAsset != null)
+              Flexible(
+                child: Image.asset(
+                  _game.titleAsset!,
+                  height: 28,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerLeft,
+                ),
+              )
+            else
+              Flexible(
+                child: Text(
+                  _game.title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.sectionHeading(
+                    color: _game.accentColor,
+                  ).copyWith(fontSize: 21, fontWeight: FontWeight.w800),
+                ),
+              ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(height: 2, color: AppColors.surfaceEdge),
+            ),
+          ],
         ),
-        if (_customPacks.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: const ShapeDecoration(
+            color: AppColors.deepNavy,
+            shape: ChamferedShapeBorder(
+              chamfer: 6,
+              side: BorderSide(color: AppColors.surfaceEdge, width: 1.1),
+            ),
+          ),
+          child: Text(
+            badgeText,
+            style: AppTextStyles.metadata(
+              color: AppColors.mutedBlue,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ).copyWith(letterSpacing: 0.7),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // --- Step 1: Meja Pemain ---
+
+  Widget _buildStep1Players() {
+    // Dynamic slots: never dump 16 empty boxes at once.
+    // Start with at least 6 slots (even count), grow smoothly as players join.
+    final minDisplay = _game.requiresPlayers ? 6 : 0;
+    final desired = math.max(minDisplay, _players.length + 1);
+    final evenSlots = desired.isOdd ? desired + 1 : desired;
+    final totalSlots = evenSlots.clamp(0, _game.maxPlayers);
+
+    return ListView(
+      key: const ValueKey('lobby_step_1'),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
+      children: [
+        _buildTitleAndBadge(badgeText: 'LANGKAH 1 DARI 2 · MEJA PEMAIN'),
+        const SizedBox(height: 14),
+
+        // Quick actions: Import Pemain & Simpan Grup
+        Row(
+          children: [
+            Expanded(
+              child: PpButton(
+                label: 'Import Pemain',
+                leadingIcon: Icons.download_rounded,
+                variant: PpButtonVariant.secondary,
+                compact: true,
+                height: 48,
+                chamfer: AppShapes.utilityChamfer,
+                onPressed: _openImportSheet,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PpButton(
+                label: 'Simpan Grup',
+                leadingIcon: Icons.bookmark_rounded,
+                variant: PpButtonVariant.secondary,
+                compact: true,
+                height: 48,
+                chamfer: AppShapes.utilityChamfer,
+                onPressed: _openSaveGroupDialog,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+
+        // Section label
+        Text(
+          'MEJA PEMAIN (${_players.length}/${_game.maxPlayers})',
+          style: AppTextStyles.metadata(
+            color: AppColors.warmCream,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ).copyWith(letterSpacing: 0.9),
+        ),
+        const SizedBox(height: 10),
+
+        // 2-column chamfered player grid
+        if (!_game.requiresPlayers)
+          PpPanel(
+            level: PpSurfaceLevel.secondary,
+            child: Text(
+              'Game ini tidak memerlukan daftar pemain di Meja. Tekan tombol di bawah untuk langsung lanjut!',
+              style: AppTextStyles.body(color: AppColors.warmCream),
+            ),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: totalSlots,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 0.86,
+            ),
+            itemBuilder: (_, index) {
+              if (index < _players.length) {
+                final player = _players[index];
+                return _FilledPlayerCard(
+                  player: player,
+                  onTap: () => _openPlayerModal(existing: player),
+                );
+              }
+              return _EmptyPlayerSlotCard(
+                onTap: () => _openPlayerModal(),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  // --- Step 2: Aturan Sesi ---
+
+  Widget _buildStep2Rules() {
+    final isUndercover = _game.id == 'undercover';
+    final totalPlayers = _players.length;
+    final civilianCount =
+        (totalPlayers - _undercoverCount - _mrWhiteCount).clamp(0, totalPlayers);
+
+    return ListView(
+      key: const ValueKey('lobby_step_2'),
+      padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
+      children: [
+        _buildTitleAndBadge(badgeText: 'LANGKAH 2 DARI 2 · ATURAN SESI'),
+        const SizedBox(height: 14),
+
+        // Compact player summary chip
+        PpPanel(
+          level: PpSurfaceLevel.secondary,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              SizedBox(
+                width: math.min(_players.length, 3) * 20.0 + 16,
+                height: 32,
+                child: Stack(
+                  children: List.generate(
+                    math.min(_players.length, 3),
+                    (i) => Positioned(
+                      left: i * 18.0,
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.deepNavy,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.warmCream,
+                            width: 1.4,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          _players[i].resolvedAvatarAsset,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$totalPlayers Pemain Terkumpul:',
+                      style: AppTextStyles.body(
+                        color: AppColors.warmCream,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      _players.map((p) => p.name).join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.metadata(
+                        color: AppColors.mutedBlue,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // Undercover role distribution bar + 3 role stepper cards
+        if (isUndercover) ...[
+          Text(
+            'DISTRIBUSI PERAN',
+            style: AppTextStyles.metadata(
+              color: AppColors.warmCream,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ).copyWith(letterSpacing: 0.9),
+          ),
           const SizedBox(height: 10),
-          const Text(
-            'Sumber Kata',
-            style: TextStyle(fontWeight: FontWeight.w600),
+          _RoleDistributionBar(
+            civilianCount: civilianCount,
+            undercoverCount: _undercoverCount,
+            mrWhiteCount: _mrWhiteCount,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _RoleCounterCard(
+                  label: 'WARGA',
+                  count: civilianCount,
+                  icon: Icons.groups_rounded,
+                  accent: AppColors.brandCyan,
+                  bgTint: const Color(0xFF0E3A5D),
+                  readOnly: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _RoleCounterCard(
+                  label: 'UNDERCOVER',
+                  count: _undercoverCount,
+                  icon: Icons.visibility_off_rounded,
+                  accent: AppColors.brandOrange,
+                  bgTint: const Color(0xFF3E241C),
+                  onDecrement: _undercoverCount > 1
+                      ? () => setState(() => _undercoverCount--)
+                      : null,
+                  onIncrement: UndercoverLogic.isValidComposition(
+                    totalPlayers: totalPlayers,
+                    undercoverCount: _undercoverCount + 1,
+                    mrWhiteCount: _mrWhiteCount,
+                  )
+                      ? () => setState(() => _undercoverCount++)
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _RoleCounterCard(
+                  label: 'MR. WHITE',
+                  count: _mrWhiteCount,
+                  icon: Icons.help_outline_rounded,
+                  accent: AppColors.warmCream,
+                  bgTint: const Color(0xFF28374A),
+                  onDecrement: _mrWhiteCount > 0
+                      ? () => setState(() => _mrWhiteCount--)
+                      : null,
+                  onIncrement: UndercoverLogic.isValidComposition(
+                    totalPlayers: totalPlayers,
+                    undercoverCount: _undercoverCount,
+                    mrWhiteCount: _mrWhiteCount + 1,
+                  )
+                      ? () => setState(() => _mrWhiteCount++)
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+        ],
+
+        // Discussion timer (3 / 5 / 7 min)
+        if (_game.supportsTimer) ...[
+          Text(
+            'DURASI DISKUSI',
+            style: AppTextStyles.metadata(
+              color: AppColors.warmCream,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ).copyWith(letterSpacing: 0.9),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [3, 5, 7].map((mins) {
+              final selected = _discussionMinutes == mins;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: mins == 7 ? 0 : 8),
+                  child: PpButton(
+                    label: '$mins mnt',
+                    variant: selected
+                        ? PpButtonVariant.primary
+                        : PpButtonVariant.secondary,
+                    height: 48,
+                    chamfer: AppShapes.utilityChamfer,
+                    compact: true,
+                    onPressed: () => setState(() => _discussionMinutes = mins),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
+        ],
+
+        // Custom word packs (preserved when available for Undercover)
+        if (isUndercover && _customPacks.isNotEmpty) ...[
+          Text(
+            'PAKET KATA',
+            style: AppTextStyles.metadata(
+              color: AppColors.warmCream,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ).copyWith(letterSpacing: 0.9),
           ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              ChoiceChip(
-                label: const Text('Bawaan (35)'),
+              _PackChoiceChip(
+                label: 'Default',
                 selected: _selectedPack == null,
-                selectedColor: AppTheme.undercover,
-                labelStyle: TextStyle(
-                  color: _selectedPack == null
-                      ? AppTheme.background
-                      : AppTheme.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-                onSelected: (_) => setState(() => _selectedPack = null),
+                onTap: () => setState(() => _selectedPack = null),
               ),
               ..._customPacks.map(
-                (pack) => ChoiceChip(
-                  label: Text('${pack.name} (${pack.words.length})'),
+                (pack) => _PackChoiceChip(
+                  label: '${pack.name} (${pack.words.length})',
                   selected: _selectedPack?.id == pack.id,
-                  selectedColor: AppTheme.undercover,
-                  labelStyle: TextStyle(
-                    color: _selectedPack?.id == pack.id
-                        ? AppTheme.background
-                        : AppTheme.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  onSelected: (_) => setState(() => _selectedPack = pack),
+                  onTap: () => setState(() => _selectedPack = pack),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 16),
         ],
-      ],
-    );
-  }
-}
 
-class _RolePill extends StatelessWidget {
-  const _RolePill({
-    required this.label,
-    required this.count,
-    required this.color,
-  });
-
-  final String label;
-  final int count;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          '$count',
-          style: AppTheme.mono(size: 20, weight: FontWeight.w800, color: color),
-        ),
-        Text(
-          label,
-          style: AppTheme.mono(size: 10, color: AppTheme.textSecondary),
-        ),
-      ],
-    );
-  }
-}
-
-class _CounterRow extends StatelessWidget {
-  const _CounterRow({
-    required this.title,
-    this.subtitle,
-    required this.value,
-    required this.accentColor,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
-
-  final String title;
-  final String? subtitle;
-  final int value;
-  final Color accentColor;
-  final VoidCallback? onDecrement;
-  final VoidCallback? onIncrement;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
+        // Balance status info strip
+        if (isUndercover)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: const ShapeDecoration(
+              color: AppColors.deepNavy,
+              shape: ChamferedShapeBorder(
+                chamfer: 8,
+                side: BorderSide(color: AppColors.surfaceEdge),
               ),
-              if (subtitle != null)
-                Text(
-                  subtitle!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.textMuted,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  size: 16,
+                  color: AppColors.mutedBlue,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Total Peran ($totalPlayers) sesuai dengan jumlah pemain di Meja.',
+                    style: AppTextStyles.metadata(
+                      color: AppColors.mutedBlue,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-            ],
+              ],
+            ),
           ),
-        ),
-        IconButton(
-          onPressed: onDecrement,
-          icon: const Icon(Icons.remove_circle_outline_rounded),
-          color: onDecrement != null ? accentColor : AppTheme.textMuted,
-        ),
-        SizedBox(
-          width: 24,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: AppTheme.mono(size: 15),
-          ),
-        ),
-        IconButton(
-          onPressed: onIncrement,
-          icon: const Icon(Icons.add_circle_outline_rounded),
-          color: onIncrement != null ? accentColor : AppTheme.textMuted,
-        ),
       ],
+    );
+  }
+
+  // --- Bottom Sticky Bar ---
+
+  Widget _buildBottomBar() {
+    final missingCount =
+        _game.requiresPlayers ? (_game.minPlayers - _players.length) : 0;
+
+    final String statusText;
+    final String buttonLabel;
+    final VoidCallback? onAction;
+
+    if (_step == 0) {
+      if (_hasEnoughPlayers) {
+        statusText = 'Pemain sudah cukup! Siap mengatur peran.';
+      } else {
+        statusText = 'Tambahkan $missingCount pemain lagi untuk mulai.';
+      }
+      buttonLabel = 'LANJUT KE ATURAN';
+      onAction = _hasEnoughPlayers ? () => setState(() => _step = 1) : null;
+    } else {
+      statusText = 'Semua siap! Siap-siap, HP akan dioper.';
+      buttonLabel = 'MULAI ${_game.title.toUpperCase()}';
+      onAction = _canStartGame ? _startGame : null;
+    }
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+        decoration: const BoxDecoration(
+          color: AppColors.deepNavy,
+          border: Border(
+            top: BorderSide(color: AppColors.surfaceEdge, width: 1.2),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              statusText,
+              textAlign: TextAlign.center,
+              style: AppTextStyles.metadata(
+                color: _hasEnoughPlayers
+                    ? AppColors.warmCream.withValues(alpha: 0.9)
+                    : AppColors.mutedBlue,
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 10),
+            PpButton(
+              label: buttonLabel,
+              trailingIcon: Icons.chevron_right_rounded,
+              variant: PpButtonVariant.primary,
+              height: 50,
+              onPressed: onAction,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _DurationSelector extends StatelessWidget {
-  const _DurationSelector({
-    required this.selectedMinutes,
-    required this.accentColor,
-    required this.onSelected,
+// --- Internal Presentation Widgets ---
+
+class _PlayerModalResult {
+  const _PlayerModalResult.save(this.name, this.avatarId) : isDelete = false;
+  const _PlayerModalResult.delete()
+      : name = null,
+        avatarId = null,
+        isDelete = true;
+
+  final String? name;
+  final String? avatarId;
+  final bool isDelete;
+}
+
+class _LobbyIconButton extends StatelessWidget {
+  const _LobbyIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.size = 42,
   });
 
-  final int selectedMinutes;
-  final Color accentColor;
-  final ValueChanged<int> onSelected;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [3, 5, 7].map((m) {
-        final selected = m == selectedMinutes;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: m == 7 ? 0 : 8),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => onSelected(m),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? accentColor.withValues(alpha: 0.16)
-                      : AppTheme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? accentColor : AppTheme.border,
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              AudioService.instance.playTap();
+              onTap();
+            },
+            customBorder: const ChamferedShapeBorder(
+              chamfer: AppShapes.utilityChamfer,
+            ),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: size,
+                  height: size,
+                  decoration: const ShapeDecoration(
+                    color: AppColors.surfaceBlue,
+                    shape: ChamferedShapeBorder(
+                      chamfer: AppShapes.utilityChamfer,
+                      side: BorderSide(color: AppColors.surfaceEdge, width: 1.4),
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: AppColors.deepNavy,
+                        offset: Offset(0, 2.5),
+                        blurRadius: 0,
+                      ),
+                    ],
                   ),
-                ),
-                child: Text(
-                  '$m mnt',
-                  style: AppTheme.mono(
-                    size: 13,
-                    color: selected ? accentColor : AppTheme.textSecondary,
-                  ),
+                  child: Icon(icon, color: AppColors.warmCream, size: 20),
                 ),
               ),
             ),
           ),
-        );
-      }).toList(),
+        ),
+      ),
     );
   }
+}
+
+/// Beveled matte chamfered player card with full-bleed portrait & recessed nameplate.
+class _FilledPlayerCard extends StatelessWidget {
+  const _FilledPlayerCard({
+    required this.player,
+    required this.onTap,
+  });
+
+  final Player player;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const outerChamfer = 14.0;
+    const innerChamfer = 10.0;
+    const frameThick = 5.5;
+
+    return Semantics(
+      button: true,
+      label: 'Edit pemain ${player.name}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            AudioService.instance.playTap();
+            onTap();
+          },
+          customBorder: const ChamferedShapeBorder(chamfer: outerChamfer),
+          child: CustomPaint(
+            painter: const _PlayerCardFramePainter(
+              chamfer: outerChamfer,
+              frameThickness: frameThick,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(frameThick),
+              child: ClipPath(
+                clipper: const ChamferedClipper(chamfer: innerChamfer),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Portrait area with subtle low-poly geometric backdrop
+                    Expanded(
+                      child: CustomPaint(
+                        painter: const _PlayerPortraitBgPainter(),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                          child: Image.asset(
+                            player.resolvedAvatarAsset,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.bottomCenter,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Crisp horizontal bevel divider
+                    Container(
+                      height: 3.5,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xFF5D80A0),
+                            Color(0xFF284664),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                    ),
+                    // Recessed dark chamfered nameplate
+                    Container(
+                      color: const Color(0xFF223E5C),
+                      padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        decoration: const ShapeDecoration(
+                          color: Color(0xFF0A1D33),
+                          shape: ChamferedShapeBorder(
+                            chamfer: 6,
+                            side: BorderSide(
+                              color: Color(0xFF3E5E7C),
+                              width: 1.3,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          player.name.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppTextStyles.sectionHeading(
+                            color: AppColors.warmCream,
+                            letterSpacing: 0.9,
+                          ).copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlayerCardFramePainter extends CustomPainter {
+  const _PlayerCardFramePainter({
+    required this.chamfer,
+    required this.frameThickness,
+  });
+
+  final double chamfer;
+  final double frameThickness;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+
+    // Matte subtle drop depth
+    canvas.drawPath(
+      buildChamferedPath(rect.shift(const Offset(0, 4)), chamfer: chamfer),
+      Paint()..color = const Color(0xFF071321).withValues(alpha: 0.8),
+    );
+
+    // Outer beveled matte steel-blue body
+    final outer = buildChamferedPath(rect, chamfer: chamfer);
+    canvas.drawPath(
+      outer,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFF6B8FB0),
+            Color(0xFF355675),
+            Color(0xFF203A55),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(rect),
+    );
+
+    // Crisp outer rim
+    canvas.drawPath(
+      buildChamferedPath(rect.deflate(0.75), chamfer: chamfer - 0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = const Color(0xFF7FA3C2).withValues(alpha: 0.7),
+    );
+
+    // Subtle dark inner lip around portrait/nameplate
+    final inner = rect.deflate(frameThickness - 0.6);
+    canvas.drawPath(
+      buildChamferedPath(inner, chamfer: chamfer - frameThickness * 0.65),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = const Color(0xFF0B1C30),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlayerCardFramePainter oldDelegate) =>
+      oldDelegate.chamfer != chamfer ||
+      oldDelegate.frameThickness != frameThickness;
+}
+
+class _PlayerPortraitBgPainter extends CustomPainter {
+  const _PlayerPortraitBgPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF244568), Color(0xFF122842)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Offset.zero & size),
+    );
+
+    // Subtle matte low-poly facets matching PASSPLAY character card style
+    final f1 = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.58, 0)
+      ..lineTo(w * 0.25, h * 0.45)
+      ..lineTo(0, h * 0.28)
+      ..close();
+    canvas.drawPath(f1, Paint()..color = const Color(0xFF2C5278).withValues(alpha: 0.55));
+
+    final f2 = Path()
+      ..moveTo(w, 0)
+      ..lineTo(w, h * 0.52)
+      ..lineTo(w * 0.52, h * 0.34)
+      ..close();
+    canvas.drawPath(f2, Paint()..color = const Color(0xFF1D3B5B).withValues(alpha: 0.6));
+
+    final f3 = Path()
+      ..moveTo(0, h)
+      ..lineTo(w * 0.44, h * 0.62)
+      ..lineTo(w * 0.62, h)
+      ..close();
+    canvas.drawPath(f3, Paint()..color = const Color(0xFF1B3654).withValues(alpha: 0.55));
+
+    final f4 = Path()
+      ..moveTo(w * 0.62, h)
+      ..lineTo(w, h * 0.58)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(f4, Paint()..color = const Color(0xFF0E2138).withValues(alpha: 0.65));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _EmptyPlayerSlotCard extends StatelessWidget {
+  const _EmptyPlayerSlotCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Tambah Pemain',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            AudioService.instance.playTap();
+            onTap();
+          },
+          customBorder: const ChamferedShapeBorder(
+            chamfer: AppShapes.panelChamfer,
+          ),
+          child: CustomPaint(
+            painter: const _DashedChamferPainter(
+              fill: AppColors.deepNavy,
+              stroke: AppColors.surfaceEdge,
+              chamfer: AppShapes.panelChamfer,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.add_rounded,
+                  size: 32,
+                  color: AppColors.actionGold.withValues(alpha: 0.72),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tambah Pemain',
+                  style: AppTextStyles.metadata(
+                    color: AppColors.mutedBlue,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleDistributionBar extends StatelessWidget {
+  const _RoleDistributionBar({
+    required this.civilianCount,
+    required this.undercoverCount,
+    required this.mrWhiteCount,
+  });
+
+  final int civilianCount;
+  final int undercoverCount;
+  final int mrWhiteCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = math.max(1, civilianCount + undercoverCount + mrWhiteCount);
+    return ClipPath(
+      clipper: const ChamferedClipper(chamfer: 6),
+      child: Container(
+        height: 16,
+        color: AppColors.deepNavy,
+        child: Row(
+          children: [
+            if (civilianCount > 0)
+              Expanded(
+                flex: civilianCount,
+                child: const ColoredBox(color: AppColors.brandCyan),
+              ),
+            if (undercoverCount > 0)
+              Expanded(
+                flex: undercoverCount,
+                child: const ColoredBox(color: AppColors.brandOrange),
+              ),
+            if (mrWhiteCount > 0)
+              Expanded(
+                flex: mrWhiteCount,
+                child: const ColoredBox(color: AppColors.warmCream),
+              ),
+            if (civilianCount + undercoverCount + mrWhiteCount < total)
+              const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoleCounterCard extends StatelessWidget {
+  const _RoleCounterCard({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.accent,
+    required this.bgTint,
+    this.onDecrement,
+    this.onIncrement,
+    this.readOnly = false,
+  });
+
+  final String label;
+  final int count;
+  final IconData icon;
+  final Color accent;
+  final Color bgTint;
+  final VoidCallback? onDecrement;
+  final VoidCallback? onIncrement;
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+      decoration: ShapeDecoration(
+        color: bgTint,
+        shape: ChamferedShapeBorder(
+          chamfer: 12,
+          side: BorderSide(color: accent, width: 1.8),
+        ),
+        shadows: const [
+          BoxShadow(
+            color: AppColors.deepNavy,
+            offset: Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: accent, size: 24),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.metadata(
+              color: accent,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ).copyWith(letterSpacing: 0.5),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$count',
+            style: AppTextStyles.pageTitle(color: accent).copyWith(
+              fontSize: 28,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _StepperButton(
+                icon: Icons.remove_rounded,
+                onTap: readOnly ? null : onDecrement,
+              ),
+              const SizedBox(width: 6),
+              _StepperButton(
+                icon: Icons.add_rounded,
+                onTap: readOnly ? null : onIncrement,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({
+    required this.icon,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Material(
+      color: enabled ? AppColors.surfaceBlue : AppColors.deepNavy,
+      shape: ChamferedShapeBorder(
+        chamfer: 5,
+        side: BorderSide(
+          color: enabled ? AppColors.surfaceEdge : Colors.transparent,
+        ),
+      ),
+      child: InkWell(
+        onTap: enabled
+            ? () {
+                AudioService.instance.playTap();
+                onTap?.call();
+              }
+            : null,
+        customBorder: const ChamferedShapeBorder(chamfer: 5),
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled
+                ? AppColors.warmCream
+                : AppColors.mutedBlue.withValues(alpha: 0.4),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PackChoiceChip extends StatelessWidget {
+  const _PackChoiceChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        AudioService.instance.playTap();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: ShapeDecoration(
+          color: selected ? AppColors.actionGold : AppColors.surfaceBlue,
+          shape: ChamferedShapeBorder(
+            chamfer: 7,
+            side: BorderSide(
+              color: selected ? AppColors.actionGoldLight : AppColors.surfaceEdge,
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.metadata(
+            color: selected ? AppColors.midnightBlue : AppColors.warmCream,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModalFramePainter extends CustomPainter {
+  const _ModalFramePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    const c = 18.0;
+    canvas.drawPath(
+      buildChamferedPath(rect.shift(const Offset(0, 5)), chamfer: c),
+      Paint()..color = AppColors.deepNavy.withValues(alpha: 0.85),
+    );
+    canvas.drawPath(
+      buildChamferedPath(rect, chamfer: c),
+      Paint()..color = AppColors.surfaceBlue,
+    );
+    canvas.drawPath(
+      buildChamferedPath(rect.deflate(1), chamfer: c - 0.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = AppColors.brandOrange.withValues(alpha: 0.78),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _DashedChamferPainter extends CustomPainter {
+  const _DashedChamferPainter({
+    required this.fill,
+    required this.stroke,
+    required this.chamfer,
+  });
+
+  final Color fill;
+  final Color stroke;
+  final double chamfer;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final path = buildChamferedPath(rect, chamfer: chamfer);
+    canvas.drawPath(path, Paint()..color = fill.withValues(alpha: 0.78));
+
+    final borderPath = buildChamferedPath(rect.deflate(1.2), chamfer: chamfer - 0.8);
+    final dashPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = stroke.withValues(alpha: 0.9);
+
+    for (final metric in borderPath.computeMetrics()) {
+      double dist = 0.0;
+      const dashLen = 6.0;
+      const gapLen = 4.0;
+      while (dist < metric.length) {
+        final end = math.min(dist + dashLen, metric.length);
+        canvas.drawPath(metric.extractPath(dist, end), dashPaint);
+        dist += dashLen + gapLen;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedChamferPainter oldDelegate) =>
+      oldDelegate.fill != fill ||
+      oldDelegate.stroke != stroke ||
+      oldDelegate.chamfer != chamfer;
+}
+
+class _LobbyAmbientBgPainter extends CustomPainter {
+  const _LobbyAmbientBgPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            AppColors.midnightBlue,
+            Color(0xFF0E2644),
+            AppColors.deepNavy,
+          ],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Offset.zero & size),
+    );
+    final facet = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w * 0.56, 0)
+      ..lineTo(w * 0.24, h * 0.24)
+      ..lineTo(0, h * 0.16)
+      ..close();
+    canvas.drawPath(
+      facet,
+      Paint()..color = AppColors.surfaceBlue.withValues(alpha: 0.36),
+    );
+    final br = Path()
+      ..moveTo(w, h * 0.72)
+      ..lineTo(w, h)
+      ..lineTo(w * 0.62, h)
+      ..close();
+    canvas.drawPath(
+      br,
+      Paint()..color = AppColors.brandCyan.withValues(alpha: 0.05),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -40,6 +40,7 @@ dependencies:
   google_fonts: ^9.0.0
   sensors_plus: ^7.1.1
   flutter_tts: ^4.2.5
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -64,9 +65,12 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/audio/
     - assets/games/
     - assets/images/
+    - assets/images/brand/
     - assets/images/games/
+    - assets/images/games/CHARACTER/
     - assets/images/games/ASSET/CHAMELEON/
     - assets/images/games/ASSET/JUST ONE/
     - assets/images/games/ASSET/SPYFALL/
