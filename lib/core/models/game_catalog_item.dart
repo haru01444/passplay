@@ -19,6 +19,12 @@ class GameCatalogItem {
     required this.icon,
     required this.phaseLabel,
     this.artworkAsset,
+    this.bgAsset,
+    this.mascotAsset,
+    this.titleAsset,
+    this.cardBaseColor,
+    this.mascotScale = 1.0,
+    this.mascotOffsetY = 0.0,
     this.requiresPlayers = true,
     this.supportsTimer = false,
     this.playerBadgeOverride,
@@ -40,6 +46,17 @@ class GameCatalogItem {
 
   /// Path ilustrasi opsional untuk kartu hero carousel / grid.
   final String? artworkAsset;
+
+  /// Path komponen terpisah (background, maskot, title) dari folder ASSET/.
+  final String? bgAsset;
+  final String? mascotAsset;
+  final String? titleAsset;
+  final Color? cardBaseColor;
+  final double mascotScale;
+  final double mascotOffsetY;
+
+  bool get hasLayeredAssets =>
+      bgAsset != null && mascotAsset != null && titleAsset != null;
 
   /// False untuk game yang tidak wajib mengisi daftar pemain (contoh: Heads Up!).
   final bool requiresPlayers;
@@ -69,7 +86,12 @@ class GameCatalogItem {
       gradientBottom: Color(0xFFEA4C0D),
       icon: Icons.visibility_off_rounded,
       phaseLabel: 'FASE 1',
-      artworkAsset: 'assets/images/games/undercover.jpg',
+      artworkAsset: 'assets/images/games/undercover.png',
+      bgAsset: 'assets/images/games/ASSET/UNDERCOVER/UNDERCOVER_BACKGROUND.jpeg',
+      mascotAsset: 'assets/images/games/ASSET_TRIM/undercover/icon.png',
+      titleAsset: 'assets/images/games/ASSET_TRIM/undercover/title.png',
+      cardBaseColor: Color(0xFFBB300E),
+      mascotScale: 1.12,
       supportsTimer: true,
     ),
     GameCatalogItem(
@@ -86,7 +108,11 @@ class GameCatalogItem {
       gradientBottom: Color(0xFF026AA2),
       icon: Icons.location_searching_rounded,
       phaseLabel: 'FASE 1',
-      artworkAsset: 'assets/images/games/spyfall.jpg',
+      artworkAsset: 'assets/images/games/spyfall.png',
+      bgAsset: 'assets/images/games/ASSET/SPYFALL/SPYFALL_BACKGROUND.jpeg',
+      mascotAsset: 'assets/images/games/ASSET_TRIM/spyfall/icon.png',
+      titleAsset: 'assets/images/games/ASSET_TRIM/spyfall/title.png',
+      cardBaseColor: Color(0xFF042944),
       supportsTimer: true,
     ),
     GameCatalogItem(
@@ -103,7 +129,13 @@ class GameCatalogItem {
       gradientBottom: Color(0xFF0D9488),
       icon: Icons.grid_view_rounded,
       phaseLabel: 'FASE 2',
-      artworkAsset: 'assets/images/games/chameleon.jpg',
+      artworkAsset: 'assets/images/games/chameleon.png',
+      bgAsset: 'assets/images/games/ASSET/CHAMELEON/CHAMELEON_BACKGROUND.jpeg',
+      mascotAsset: 'assets/images/games/ASSET_TRIM/chameleon/icon.png',
+      titleAsset: 'assets/images/games/ASSET_TRIM/chameleon/title.png',
+      cardBaseColor: Color(0xFF094F31),
+      mascotScale: 1.4,
+      mascotOffsetY: 14,
       supportsTimer: true,
     ),
     GameCatalogItem(
@@ -120,6 +152,13 @@ class GameCatalogItem {
       gradientBottom: Color(0xFF1D4ED8),
       icon: Icons.person_search_rounded,
       phaseLabel: 'FASE 2',
+      artworkAsset: 'assets/images/games/who_am_i.jpg',
+      bgAsset: 'assets/images/games/ASSET/WHO AM I/WHO AM I_BACKGROUND.jpeg',
+      mascotAsset: 'assets/images/games/ASSET_TRIM/who_am_i/icon.png',
+      titleAsset: 'assets/images/games/ASSET_TRIM/who_am_i/title.png',
+      cardBaseColor: Color(0xFF0D2A57),
+      mascotScale: 1.25,
+      mascotOffsetY: -12,
       supportsTimer: true,
     ),
     GameCatalogItem(
@@ -136,6 +175,12 @@ class GameCatalogItem {
       gradientBottom: Color(0xFF6D28D9),
       icon: Icons.lightbulb_outline_rounded,
       phaseLabel: 'FASE 2',
+      bgAsset: 'assets/images/games/ASSET/JUST ONE/JUST ONE_BACKGROUND.png',
+      mascotAsset: 'assets/images/games/ASSET_TRIM/just_one/icon.png',
+      titleAsset: 'assets/images/games/ASSET_TRIM/just_one/title.png',
+      cardBaseColor: Color(0xFF401268),
+      mascotScale: 1.18,
+      mascotOffsetY: 0,
     ),
     GameCatalogItem(
       id: 'wavelength',

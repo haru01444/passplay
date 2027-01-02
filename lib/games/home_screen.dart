@@ -755,21 +755,94 @@ class _HeroGameCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(26),
         child: Stack(
           children: [
-            // Sunburst lembut di bagian atas kartu
-            Positioned.fill(
-              child: CustomPaint(
-                painter: _SunburstPainter(
-                  color: Colors.white.withValues(alpha: 0.14),
+            if (game.hasLayeredAssets) ...[
+              // Dasar solid sesuai warna tepi bawah background
+              Positioned.fill(
+                child: ColoredBox(
+                  color: game.cardBaseColor ?? game.gradientBottom,
                 ),
               ),
-            ),
+              // Background 1:1 cukup di bagian atas (fitWidth agar tidak ter-zoom/terpotong)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(
+                        game.bgAsset!,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                      ),
+                      // Gradasi halus ke warna dasar kartu di tepi bawah background
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: IgnorePointer(
+                          child: Container(
+                            height: 90,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  (game.cardBaseColor ?? game.gradientBottom)
+                                      .withValues(alpha: 0.0),
+                                  game.cardBaseColor ?? game.gradientBottom,
+                                ],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else
+              // Sunburst lembut di bagian atas kartu
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _SunburstPainter(
+                    color: Colors.white.withValues(alpha: 0.14),
+                  ),
+                ),
+              ),
             // Konten kartu
             Column(
               children: [
                 // Area ilustrasi atas
                 Expanded(
                   flex: 11,
-                  child: game.artworkAsset != null
+                  child: game.hasLayeredAssets
+                      ? Stack(
+                          fit: StackFit.expand,
+                          clipBehavior: Clip.none,
+                          children: [
+                            // Maskot trimmed, menempel tepat di belakang & atas title
+                            Positioned(
+                              left: 34,
+                              right: 34,
+                              top: 34,
+                              bottom: 32,
+                              child: Transform.translate(
+                                offset: Offset(0, game.mascotOffsetY),
+                                child: Transform.scale(
+                                  scale: game.mascotScale,
+                                  alignment: Alignment.topCenter,
+                                  child: Image.asset(
+                                    game.mascotAsset!,
+                                    fit: BoxFit.contain,
+                                    alignment: Alignment.topCenter,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : game.artworkAsset != null
                       ? Stack(
                           fit: StackFit.expand,
                           children: [
@@ -825,41 +898,188 @@ class _HeroGameCard extends StatelessWidget {
                         ),
                 ),
 
-                // Area judul, deskripsi, badge, tombol
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Transform.rotate(
-                        angle: -0.025,
-                        child: Text(
-                          game.title.toUpperCase(),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.mono(
-                            size: 27,
-                            weight: FontWeight.w900,
-                            color: const Color(0xFFFFFBEB),
-                            letterSpacing: 1.0,
-                          ).copyWith(
-                            shadows: const [
-                              Shadow(
-                                color: Color(0xAA451A03),
-                                offset: Offset(0, 3),
-                                blurRadius: 0,
+                // Area judul (hanya jika belum ada asset judul), deskripsi, badge, tombol
+                game.hasLayeredAssets
+                    ? Expanded(
+                        flex: 9,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                          child: Column(
+                            children: [
+                              Text(
+                                game.shortDesc,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white.withValues(alpha: 0.95),
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.3,
+                                ),
                               ),
-                              Shadow(
-                                color: Color(0x55000000),
-                                offset: Offset(0, 6),
-                                blurRadius: 10,
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.groups_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '${game.playerRangeLabel} • Offline',
+                                      style: AppTheme.mono(
+                                        size: 10.5,
+                                        weight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Spacer(),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 6,
+                                    child: GestureDetector(
+                                      onTap: onPlay,
+                                      child: Container(
+                                        height: 46,
+                                        decoration: BoxDecoration(
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              Color(0xFFFFEE58),
+                                              Color(0xFFFBC02D),
+                                            ],
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: const Color(0xFFFFF9C4),
+                                            width: 1.5,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFFB45309)
+                                                  .withValues(alpha: 0.5),
+                                              blurRadius: 0,
+                                              offset: const Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'MAIN SEKARANG',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w900,
+                                                color: Color(0xFF3E1C00),
+                                                letterSpacing: 0.3,
+                                              ),
+                                            ),
+                                            SizedBox(width: 3),
+                                            Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 18,
+                                              color: Color(0xFF3E1C00),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    flex: 4,
+                                    child: GestureDetector(
+                                      onTap: onSetup,
+                                      child: Container(
+                                        height: 46,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.16),
+                                          borderRadius:
+                                              BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.6),
+                                            width: 1.4,
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Atur Pemain',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!game.hasLayeredAssets) ...[
+                        Transform.rotate(
+                          angle: -0.025,
+                          child: Text(
+                            game.title.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.mono(
+                              size: 27,
+                              weight: FontWeight.w900,
+                              color: const Color(0xFFFFFBEB),
+                              letterSpacing: 1.0,
+                            ).copyWith(
+                              shadows: const [
+                                Shadow(
+                                  color: Color(0xAA451A03),
+                                  offset: Offset(0, 3),
+                                  blurRadius: 0,
+                                ),
+                                Shadow(
+                                  color: Color(0x55000000),
+                                  offset: Offset(0, 6),
+                                  blurRadius: 10,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Text(
                         game.shortDesc,
                         textAlign: TextAlign.center,
@@ -994,6 +1214,22 @@ class _HeroGameCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (game.hasLayeredAssets)
+              Positioned(
+                left: 12,
+                right: 12,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Image.asset(
+                      game.titleAsset!,
+                      fit: BoxFit.contain,
+                      alignment: Alignment.center,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1058,7 +1294,15 @@ class _GridGameCard extends StatelessWidget {
                           width: 1.4,
                         ),
                       ),
-                      child: game.artworkAsset != null
+                      child: game.mascotAsset != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: Image.asset(
+                                game.mascotAsset!,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          : game.artworkAsset != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(11),
                               child: Image.asset(

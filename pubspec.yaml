@@ -67,6 +67,16 @@ flutter:
     - assets/games/
     - assets/images/
     - assets/images/games/
+    - assets/images/games/ASSET/CHAMELEON/
+    - assets/images/games/ASSET/JUST ONE/
+    - assets/images/games/ASSET/SPYFALL/
+    - assets/images/games/ASSET/UNDERCOVER/
+    - assets/images/games/ASSET/WHO AM I/
+    - assets/images/games/ASSET_TRIM/chameleon/
+    - assets/images/games/ASSET_TRIM/just_one/
+    - assets/images/games/ASSET_TRIM/spyfall/
+    - assets/images/games/ASSET_TRIM/undercover/
+    - assets/images/games/ASSET_TRIM/who_am_i/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
